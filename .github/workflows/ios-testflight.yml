@@ -29,14 +29,28 @@ jobs:
       # Byts workload-versionen måste Xcode-versionen här följa med.
       - name: Välj Xcode som matchar .NET for iOS
         run: |
-          echo "Tillgängliga: $(ls -d /Applications/Xcode_*.app | xargs -n1 basename | tr '\n' ' ')"
-          XCODE=$(ls -d /Applications/Xcode_26.6*.app 2>/dev/null | sort -V | tail -1)
+          echo "Xcode-installationer på runnern:"
+          ls -la /Applications | grep -i xcode || true
+          # Välj en riktig katalog (inte symlänk), lös upp fullständig sökväg
+          XCODE=""
+          for candidate in $(ls -d /Applications/Xcode_26.6*.app 2>/dev/null | sort -V -r); do
+            REAL=$(cd "$candidate" && pwd -P)
+            if [ -d "$REAL/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs" ] && \
+               [ -d "$REAL/Contents/Developer/Platforms/iPhoneOS.platform" ]; then
+              XCODE="$REAL"; break
+            fi
+          done
           if [ -z "$XCODE" ]; then
-            echo "::error::Xcode 26.6 saknas på runnern"; exit 1
+            echo "::error::Ingen komplett Xcode 26.6 hittades på runnern"; exit 1
           fi
           echo "Använder $XCODE"
-          sudo xcode-select -s "$XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          sudo xcodebuild -runFirstLaunch
+          echo "MD_APPLE_SDK_ROOT=$XCODE" >> $GITHUB_ENV
           xcodebuild -version
+          echo "macOS SDK: $(xcrun --sdk macosx --show-sdk-path)"
+          echo "iOS SDK:   $(xcrun --sdk iphoneos --show-sdk-path)"
+          echo "actool:    $(xcrun -f actool)"
 
       - uses: actions/setup-dotnet@v5
         with:
