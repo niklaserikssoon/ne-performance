@@ -1,0 +1,77 @@
+@page "/logga-in"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<AppUser> SignIn
+@inject UserManager<AppUser> Users
+@inject NavigationManager Nav
+
+<PageTitle>Logga in – @SiteContent.CompanyName</PageTitle>
+
+<div class="auth-wrap">
+    <div class="card auth-card">
+        <h1>Logga in</h1>
+        <p class="muted">Välkommen tillbaka till @SiteContent.CompanyName.</p>
+
+        @if (error is not null) { <div class="alert alert-error mt-16">@error</div> }
+
+        <EditForm Model="Input" FormName="login" OnValidSubmit="LoginAsync" class="mt-24">
+            <DataAnnotationsValidator />
+            <div class="field">
+                <label for="email">Mejl</label>
+                <InputText id="email" class="input" @bind-Value="Input.Email" autocomplete="username" />
+                <ValidationMessage For="() => Input.Email" />
+            </div>
+            <div class="field">
+                <label for="password">Lösenord</label>
+                <InputText id="password" type="password" class="input" @bind-Value="Input.Password" autocomplete="current-password" />
+                <ValidationMessage For="() => Input.Password" />
+            </div>
+            <label class="row small muted" style="gap:8px;margin-bottom:18px">
+                <InputCheckbox @bind-Value="Input.RememberMe" /> Kom ihåg mig
+            </label>
+            <button class="btn btn-primary" style="width:100%" type="submit">Logga in</button>
+        </EditForm>
+
+        <p class="dim small mt-24">Inget konto? Konton skapas via inbjudan från din coach. <a class="link" href="/#kontakt">Kontakta oss</a></p>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromForm] private LoginInput Input { get; set; } = default!;
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    private string? error;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task LoginAsync()
+    {
+        var user = await Users.FindByEmailAsync(Input!.Email.Trim());
+        if (user is null || !user.IsActive)
+        {
+            error = "Fel mejl eller lösenord.";
+            return;
+        }
+        var result = await SignIn.PasswordSignInAsync(user, Input.Password, Input.RememberMe, lockoutOnFailure: true);
+        if (result.IsLockedOut) { error = "Kontot är tillfälligt låst efter för många försök. Försök igen om en stund."; return; }
+        if (!result.Succeeded) { error = "Fel mejl eller lösenord."; return; }
+
+        var isCoach = await Users.IsInRoleAsync(user, Roles.Coach);
+        var target = isCoach ? "/coach" : "/klient";
+
+        // Följ bara lokala ReturnUrl som rollen faktiskt har åtkomst till
+        var ret = ReturnUrl?.Trim();
+        if (!string.IsNullOrEmpty(ret) && !ret.Contains(':') && !ret.StartsWith("//") && !ret.StartsWith("/\\"))
+        {
+            if (!ret.StartsWith('/')) ret = "/" + ret;
+            if (ret.StartsWith("/coach") == isCoach && ret != "/logga-in") target = ret;
+        }
+        Nav.NavigateTo(target, forceLoad: true);
+    }
+
+    public class LoginInput
+    {
+        [Required(ErrorMessage = "Ange mejl"), EmailAddress(ErrorMessage = "Ogiltig mejladress")] public string Email { get; set; } = "";
+        [Required(ErrorMessage = "Ange lösenord")] public string Password { get; set; } = "";
+        public bool RememberMe { get; set; } = true;
+    }
+}

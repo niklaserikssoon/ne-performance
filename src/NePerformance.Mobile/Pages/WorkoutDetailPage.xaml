@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:NePerformance.Mobile.ViewModels"
+             xmlns:dto="clr-namespace:NePerformance.Shared;assembly=NePerformance.Shared"
+             x:Class="NePerformance.Mobile.Pages.WorkoutDetailPage"
+             x:DataType="vm:WorkoutDetailViewModel"
+             Title="{Binding Workout.Name}">
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,8,20,24" Spacing="14">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <Label Text="{Binding Error}" TextColor="{StaticResource Bad}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" />
+
+                <!-- Hero-kort -->
+                <Border Style="{StaticResource Card}" Padding="0">
+                    <VerticalStackLayout>
+                        <Grid HeightRequest="150">
+                            <Grid.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#2A2A2A" Offset="0" />
+                                    <GradientStop Color="#0E0E0E" Offset="1" />
+                                </LinearGradientBrush>
+                            </Grid.Background>
+                            <Label Text="{Binding Workout.Focus}" FontSize="34" FontFamily="OpenSansSemibold" TextColor="#22FFFFFF" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Grid>
+                        <Grid Padding="20,16,20,20" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="2">
+                            <Label Text="{Binding CoachName, StringFormat='Coach {0}'}" Style="{StaticResource Dim}" />
+                            <Label Grid.Row="1" Text="{Binding Workout.Name}" FontSize="22" />
+                            <Border Grid.Column="1" Grid.RowSpan="2" WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 22" BackgroundColor="{StaticResource Accent}" StrokeThickness="0" VerticalOptions="Center">
+                                <Image Source="ic_play.png" WidthRequest="20" HeightRequest="20" />
+                                <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding StartCommand}" /></Border.GestureRecognizers>
+                            </Border>
+                            <HorizontalStackLayout Grid.Row="2" Spacing="8" Margin="0,12,0,0">
+                                <Border Style="{StaticResource Pill}">
+                                    <Label Text="{Binding Workout.EstimatedMinutes, StringFormat='{0} MIN'}" Style="{StaticResource PillLabel}" />
+                                </Border>
+                                <Border Style="{StaticResource PillAccent}">
+                                    <Label Text="{Binding Workout.Focus}" Style="{StaticResource PillLabel}" TextColor="{StaticResource AccentInk}" />
+                                </Border>
+                            </HorizontalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Style="{StaticResource Card}" IsVisible="{Binding Workout.Notes, Converter={StaticResource HasValue}}">
+                    <Label Text="{Binding Workout.Notes}" Style="{StaticResource Muted}" />
+                </Border>
+
+                <!-- Övningar -->
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Övningar" Style="{StaticResource H2}" />
+                        <Label Text="{Binding SetsSummary}" Style="{StaticResource Dim}" Margin="0,0,0,8" />
+                        <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Workout.Exercises}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="dto:WorkoutExerciseDto">
+                                    <Grid ColumnDefinitions="72,*" ColumnSpacing="14">
+                                        <Border WidthRequest="72" HeightRequest="64" StrokeShape="RoundRectangle 12" BackgroundColor="{StaticResource Surface2}" StrokeThickness="0">
+                                            <Image Source="ic_dumbbell_lime.png" WidthRequest="26" HeightRequest="26" Opacity="0.8" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                            <Label Text="{Binding Name}" TextColor="{StaticResource Accent}" FontSize="16" />
+                                            <Label Style="{StaticResource Muted}">
+                                                <Label.FormattedText>
+                                                    <FormattedString>
+                                                        <Span Text="{Binding Sets}" />
+                                                        <Span Text=" set × " />
+                                                        <Span Text="{Binding Reps}" />
+                                                        <Span Text=" reps" />
+                                                    </FormattedString>
+                                                </Label.FormattedText>
+                                            </Label>
+                                            <Label Text="{Binding LastPerformance, StringFormat='Förra: {0}'}" Style="{StaticResource Dim}" LineBreakMode="TailTruncation"
+                                                   IsVisible="{Binding LastPerformance, Converter={StaticResource HasValue}}" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Button Grid.Row="1" Margin="20,8,20,16" Text="Starta passet" Command="{Binding StartCommand}" />
+    </Grid>
+</ContentPage>

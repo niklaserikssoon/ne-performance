@@ -1,0 +1,84 @@
+@page "/coach/ovningar"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject ExerciseService Exercises
+
+<PageTitle>Övningsbank – Coachportal</PageTitle>
+
+<div class="page-head">
+    <div><h1>Övningsbank</h1><p>@all.Count övningar med instruktioner, bilder och filmer.</p></div>
+    <div class="row">
+        <input class="input" style="width:240px;height:42px" placeholder="Sök övning eller muskelgrupp…" @bind="search" @bind:event="oninput" />
+        <button class="btn btn-primary btn-sm" style="height:42px" @onclick="New"><Icon Name="plus" Size="16" /> Ny övning</button>
+    </div>
+</div>
+
+<div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+    <div class="stack">
+        @foreach (var g in Filtered.GroupBy(e => e.MuscleGroup))
+        {
+            <div class="card">
+                <div class="card-title"><h3>@g.Key</h3><span class="dim small">@g.Count() st</span></div>
+                @foreach (var e in g)
+                {
+                    <div class="activity" style="cursor:pointer" @onclick="() => Edit(e)">
+                        <div class="icon-circle" style="width:36px;height:36px;background:var(--surface-3);color:var(--accent)"><Icon Name="dumbbell" Size="18" /></div>
+                        <div class="grow">
+                            <div>@e.Name</div>
+                            <div class="dim small truncate">@e.Instructions</div>
+                        </div>
+                        <span class="pill pill-muted">@e.Equipment</span>
+                        @if (e.VideoUrl is not null) { <span class="pill pill-soft"><Icon Name="play" Size="10" /> Film</span> }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (editing is not null)
+    {
+        <div class="card" style="align-self:start;position:sticky;top:24px">
+            <div class="card-title"><h3>@(editing.Id == 0 ? "Ny övning" : "Redigera övning")</h3>
+                <button class="btn btn-dark btn-xs" @onclick="() => editing = null"><Icon Name="x" Size="14" /></button></div>
+            <div class="field"><label>Namn</label><input class="input" @bind="editing.Name" /></div>
+            <div class="form-row">
+                <div class="field"><label>Muskelgrupp</label><input class="input" list="groups" @bind="editing.MuscleGroup" /></div>
+                <div class="field"><label>Utrustning</label><input class="input" @bind="editing.Equipment" /></div>
+            </div>
+            <datalist id="groups">@foreach (var g in all.Select(e => e.MuscleGroup).Distinct()) { <option value="@g" /> }</datalist>
+            <div class="field"><label>Instruktioner</label><textarea class="input" @bind="editing.Instructions"></textarea></div>
+            <div class="field"><label>Bild-URL</label><input class="input" @bind="editing.ImageUrl" placeholder="https://…" /></div>
+            <div class="field"><label>Film-URL (YouTube, Vimeo…)</label><input class="input" @bind="editing.VideoUrl" placeholder="https://…" /></div>
+            <button class="btn btn-primary" style="width:100%" disabled="@string.IsNullOrWhiteSpace(editing.Name)" @onclick="SaveAsync">Spara</button>
+        </div>
+    }
+    else
+    {
+        <div class="card empty" style="align-self:start">Välj en övning för att redigera, eller skapa en ny.</div>
+    }
+</div>
+
+@code {
+    private List<Exercise> all = [];
+    private string search = "";
+    private Exercise? editing;
+
+    private IEnumerable<Exercise> Filtered => all.Where(e => string.IsNullOrWhiteSpace(search)
+        || e.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || e.MuscleGroup.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task LoadAsync() => all = await Exercises.GetAllAsync();
+
+    private void New() => editing = new Exercise();
+    private void Edit(Exercise e) => editing = e;
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(editing!.ImageUrl)) editing.ImageUrl = null;
+        if (string.IsNullOrWhiteSpace(editing.VideoUrl)) editing.VideoUrl = null;
+        await Exercises.SaveAsync(editing, CoachId);
+        editing = null;
+        await LoadAsync();
+    }
+}

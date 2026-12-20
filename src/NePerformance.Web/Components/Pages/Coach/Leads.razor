@@ -1,0 +1,51 @@
+@page "/coach/forfragningar"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject CoachService Coach
+
+<PageTitle>Förfrågningar – Coachportal</PageTitle>
+
+<div class="page-head">
+    <div><h1>Intresseanmälningar</h1><p>Från kontaktformuläret på hemsidan.</p></div>
+</div>
+
+<div class="stack">
+    @foreach (var l in leads)
+    {
+        <div class="card" style="@(l.Handled ? "opacity:.55" : "")">
+            <div class="row-between">
+                <div class="row">
+                    <div class="avatar">@l.Name.FirstOrDefault()</div>
+                    <div>
+                        <div>@l.Name</div>
+                        <div class="dim small"><a class="link" href="mailto:@l.Email">@l.Email</a>@(l.Phone is null ? "" : $" · {l.Phone}") · @Ago(l.CreatedAt)</div>
+                    </div>
+                </div>
+                <div class="row">
+                    @if (l.Service is not null) { <span class="pill pill-soft">@l.Service</span> }
+                    @if (!l.Handled)
+                    {
+                        <button class="btn btn-dark btn-xs" @onclick="() => HandleAsync(l.Id)"><Icon Name="check" Size="14" /> Hanterad</button>
+                        <a class="btn btn-primary btn-xs" href="/coach/inbjudningar">Bjud in</a>
+                    }
+                </div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(l.Message)) { <p class="muted mt-16">”@l.Message”</p> }
+        </div>
+    }
+    @if (!leads.Any()) { <div class="card empty">Inga förfrågningar ännu.</div> }
+</div>
+
+@code {
+    private List<Lead> leads = [];
+
+    protected override async Task LoadAsync() => leads = await Coach.GetLeadsAsync();
+
+    private async Task HandleAsync(int id)
+    {
+        await Coach.MarkLeadHandledAsync(id);
+        await LoadAsync();
+    }
+}

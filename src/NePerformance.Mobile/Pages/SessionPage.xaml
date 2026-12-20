@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:NePerformance.Mobile.ViewModels"
+             x:Class="NePerformance.Mobile.Pages.SessionPage"
+             x:DataType="vm:SessionViewModel"
+             x:Name="Root"
+             Title="{Binding Session.Name}">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- Statusrad -->
+        <Grid Padding="20,4,20,12" ColumnDefinitions="*,Auto">
+            <VerticalStackLayout>
+                <Label Text="{Binding KindText}" Style="{StaticResource Dim}" />
+                <Label Text="{Binding Elapsed}" FontSize="30" FontFamily="OpenSansSemibold" />
+            </VerticalStackLayout>
+            <Border Grid.Column="1" Style="{StaticResource PillAccent}" VerticalOptions="Center">
+                <Label Text="{Binding DoneText}" Style="{StaticResource PillLabel}" TextColor="{StaticResource AccentInk}" />
+            </Border>
+        </Grid>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16,0,16,24" Spacing="14">
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+                <Label Text="{Binding Error}" TextColor="{StaticResource Bad}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" />
+
+                <VerticalStackLayout Spacing="14" BindableLayout.ItemsSource="{Binding Exercises}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ExerciseCardViewModel">
+                            <Border Style="{StaticResource Card}" Padding="16">
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Name}" FontSize="18" TextColor="{StaticResource Accent}" />
+                                        <Label Grid.Column="1" Text="{Binding Progress}" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                                    </Grid>
+                                    <Label Style="{StaticResource Dim}">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="{Binding Target}" />
+                                                <Span Text="  ·  " />
+                                                <Span Text="{Binding Rest}" />
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                    <Label Text="{Binding Dto.Notes}" Style="{StaticResource Muted}" IsVisible="{Binding HasNotes}" />
+
+                                    <!-- Kolumnrubriker -->
+                                    <Grid ColumnDefinitions="34,64,*,*,*,44" ColumnSpacing="6" Margin="0,8,0,0">
+                                        <Label Text="SET" Style="{StaticResource Dim}" FontSize="10" />
+                                        <Label Grid.Column="1" Text="FÖRRA" Style="{StaticResource Dim}" FontSize="10" />
+                                        <Label Grid.Column="2" Text="KG" Style="{StaticResource Dim}" FontSize="10" HorizontalOptions="Center" />
+                                        <Label Grid.Column="3" Text="REPS" Style="{StaticResource Dim}" FontSize="10" HorizontalOptions="Center" />
+                                        <Label Grid.Column="4" Text="RPE" Style="{StaticResource Dim}" FontSize="10" HorizontalOptions="Center" />
+                                    </Grid>
+
+                                    <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Sets}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:SetRowViewModel">
+                                                <Border BackgroundColor="{Binding RowColor}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="0,2">
+                                                    <Grid ColumnDefinitions="34,64,*,*,*,44" ColumnSpacing="6">
+                                                        <Label Text="{Binding SetNumber}" VerticalOptions="Center" HorizontalOptions="Center" FontFamily="OpenSansSemibold" />
+                                                        <Label Grid.Column="1" Text="{Binding Previous}" Style="{StaticResource Dim}" VerticalOptions="Center" />
+                                                        <Border Grid.Column="2" Style="{StaticResource InputBox}" Padding="4,0">
+                                                            <Entry Text="{Binding Weight}" Keyboard="Numeric" HorizontalTextAlignment="Center" />
+                                                        </Border>
+                                                        <Border Grid.Column="3" Style="{StaticResource InputBox}" Padding="4,0">
+                                                            <Entry Text="{Binding Reps}" Keyboard="Numeric" HorizontalTextAlignment="Center" />
+                                                        </Border>
+                                                        <Border Grid.Column="4" Style="{StaticResource InputBox}" Padding="4,0">
+                                                            <Entry Text="{Binding Rpe}" Keyboard="Numeric" Placeholder="–" HorizontalTextAlignment="Center" />
+                                                        </Border>
+                                                        <Border Grid.Column="5" WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20" StrokeThickness="1.5"
+                                                                Stroke="{StaticResource Accent}" BackgroundColor="Transparent">
+                                                            <Border.Triggers>
+                                                                <DataTrigger TargetType="Border" Binding="{Binding IsDone}" Value="True">
+                                                                    <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                                                </DataTrigger>
+                                                            </Border.Triggers>
+                                                            <Image Source="ic_check.png" WidthRequest="20" HeightRequest="20" IsVisible="{Binding IsDone}" />
+                                                            <Border.GestureRecognizers>
+                                                                <TapGestureRecognizer Command="{Binding BindingContext.ToggleSetCommand, Source={x:Reference Root}, x:DataType=ContentPage}" CommandParameter="{Binding .}" />
+                                                            </Border.GestureRecognizers>
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+
+                                    <Button Text="+ Lägg till set" Style="{StaticResource DarkButton}" Margin="0,6,0,0"
+                                            Command="{Binding BindingContext.AddSetCommand, Source={x:Reference Root}, x:DataType=ContentPage}" CommandParameter="{Binding .}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Button Text="+ Lägg till övning" Style="{StaticResource GhostButton}" Command="{Binding AddExerciseCommand}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Vilotimer + avsluta -->
+        <VerticalStackLayout Grid.Row="2" Padding="16,8,16,16" Spacing="10" BackgroundColor="{StaticResource Bg}">
+            <Border Style="{StaticResource CardAccent}" IsVisible="{Binding IsResting}" Padding="16,12">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto">
+                    <VerticalStackLayout>
+                        <Label Text="Vila" TextColor="{StaticResource AccentInk}" FontSize="12" Opacity="0.7" />
+                        <Label Text="{Binding RestText}" TextColor="{StaticResource AccentInk}" FontSize="28" FontFamily="OpenSansSemibold" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Text="+15 s" Style="{StaticResource SmallButton}" BackgroundColor="{StaticResource AccentInk}" TextColor="{StaticResource Accent}" VerticalOptions="Center" Command="{Binding AddRestCommand}" />
+                    <Button Grid.Column="2" Text="Hoppa över" Style="{StaticResource SmallButton}" BackgroundColor="#22000000" TextColor="{StaticResource AccentInk}" VerticalOptions="Center" Command="{Binding SkipRestCommand}" />
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Progress="{Binding RestProgress}" ProgressColor="{StaticResource AccentInk}" Margin="0,8,0,0" />
+                </Grid>
+            </Border>
+            <Button Text="Avsluta pass" Command="{Binding FinishCommand}" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

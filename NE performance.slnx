@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NePerformance.Api/NePerformance.Api.csproj" />
+    <Project Path="src/NePerformance.Core/NePerformance.Core.csproj" />
+    <Project Path="src/NePerformance.Mobile/NePerformance.Mobile.csproj" />
+    <Project Path="src/NePerformance.Shared/NePerformance.Shared.csproj" />
+    <Project Path="src/NePerformance.Web/NePerformance.Web.csproj" />
+  </Folder>
+</Solution>

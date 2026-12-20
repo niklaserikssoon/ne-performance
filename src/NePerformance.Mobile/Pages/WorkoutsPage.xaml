@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:NePerformance.Mobile.ViewModels"
+             xmlns:dto="clr-namespace:NePerformance.Shared;assembly=NePerformance.Shared"
+             x:Class="NePerformance.Mobile.Pages.WorkoutsPage"
+             x:DataType="vm:WorkoutsViewModel"
+             x:Name="Root"
+             Shell.NavBarIsVisible="False">
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,24,20,24" Spacing="14">
+                <Label Text="Mitt program" Style="{StaticResource H1}" />
+                <Label Text="{Binding Error}" TextColor="{StaticResource Bad}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" />
+                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+
+                <Border Style="{StaticResource CardAccent}" IsVisible="{Binding HasProgram}">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding Program.CoachName, StringFormat='Coach {0}'}" TextColor="{StaticResource AccentInk}" FontSize="12" Opacity="0.7" />
+                        <Label Text="{Binding Program.Name}" TextColor="{StaticResource AccentInk}" FontSize="22" FontFamily="OpenSansSemibold" />
+                        <Label Text="{Binding Program.Description}" TextColor="{StaticResource AccentInk}" FontSize="13" Opacity="0.8" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Program.Workouts}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="dto:WorkoutSummaryDto">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding BindingContext.OpenCommand, Source={x:Reference Root}, x:DataType=ContentPage}" CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <Border WidthRequest="48" HeightRequest="48" StrokeShape="RoundRectangle 24" BackgroundColor="{StaticResource Surface3}" StrokeThickness="0">
+                                        <Image Source="ic_dumbbell_lime.png" WidthRequest="22" HeightRequest="22" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                        <Label Text="{Binding Name}" FontSize="17" />
+                                        <Label Style="{StaticResource Muted}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="{Binding Focus}" />
+                                                    <Span Text=" · " />
+                                                    <Span Text="{Binding ExerciseCount}" />
+                                                    <Span Text=" övningar · " />
+                                                    <Span Text="{Binding EstimatedMinutes}" />
+                                                    <Span Text=" min" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                    </VerticalStackLayout>
+                                    <Border Grid.Column="2" WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20" BackgroundColor="{StaticResource Accent}" StrokeThickness="0">
+                                        <Image Source="ic_play.png" WidthRequest="18" HeightRequest="18" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Border Style="{StaticResource Card}" IsVisible="{Binding NoProgram}">
+                    <Label Text="Din coach har inte tilldelat något program ännu. Du kan fortfarande logga egna pass." Style="{StaticResource Muted}" HorizontalTextAlignment="Center" />
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="1" Padding="20,8,20,16" Spacing="6">
+            <Button Text="+  Starta eget pass" Style="{StaticResource GhostButton}" Command="{Binding StartPrivateCommand}" />
+            <HorizontalStackLayout HorizontalOptions="Center" Spacing="6">
+                <Image Source="ic_lock.png" WidthRequest="12" HeightRequest="12" Opacity="0.5" />
+                <Label Text="Egna pass är privata tills du väljer att dela dem" Style="{StaticResource Dim}" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

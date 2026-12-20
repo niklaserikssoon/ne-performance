@@ -1,0 +1,76 @@
+@page "/coach/inbjudningar"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject InvitationService Invites
+@inject NavigationManager Nav
+
+<PageTitle>Inbjudningar – Coachportal</PageTitle>
+
+<div class="page-head">
+    <div><h1>Bjud in klient</h1><p>Ingen öppen registrering – klienten får en personlig länk och väljer själv sitt lösenord.</p></div>
+</div>
+
+<div class="grid grid-2">
+    <div class="card">
+        <div class="card-title"><h3>Ny inbjudan</h3></div>
+        @if (error is not null) { <div class="alert alert-error">@error</div> }
+        @if (lastLink is not null)
+        {
+            <div class="alert alert-ok">
+                Inbjudan skickad! Aktiveringslänk (giltig 7 dagar):
+                <div class="mono small mt-8" style="word-break:break-all;color:var(--text)">@lastLink</div>
+            </div>
+        }
+        <div class="form-row">
+            <div class="field"><label>Förnamn</label><input class="input" @bind="first" /></div>
+            <div class="field"><label>Efternamn</label><input class="input" @bind="last" /></div>
+        </div>
+        <div class="field"><label>Mejl</label><input class="input" type="email" @bind="email" /></div>
+        <button class="btn btn-primary" style="width:100%" disabled="@(string.IsNullOrWhiteSpace(first) || !email.Contains('@'))" @onclick="SendAsync">
+            <Icon Name="mail" Size="18" /> Skicka inbjudan
+        </button>
+        <p class="dim small mt-16">I utvecklingsläge skickas inget riktigt mejl – länken loggas och visas här.</p>
+    </div>
+
+    <div class="card">
+        <div class="card-title"><h3>Väntande inbjudningar</h3><span class="dim small">@pending.Count st</span></div>
+        @foreach (var i in pending)
+        {
+            <div class="activity">
+                <div class="avatar" style="width:36px;height:36px;font-size:12px">@($"{i.FirstName.FirstOrDefault()}{i.LastName.FirstOrDefault()}")</div>
+                <div class="grow">
+                    <div>@i.FirstName @i.LastName</div>
+                    <div class="dim small">@i.Email · @(i.ExpiresAt < DateTime.UtcNow ? "utgången" : $"går ut {i.ExpiresAt.ToLocalTime():d MMM}")</div>
+                </div>
+                <button class="btn btn-danger btn-xs" @onclick="() => RevokeAsync(i.Id)">Återkalla</button>
+            </div>
+        }
+        @if (!pending.Any()) { <div class="empty small">Inga väntande inbjudningar.</div> }
+    </div>
+</div>
+
+@code {
+    private List<Invitation> pending = [];
+    private string first = "", last = "", email = "";
+    private string? error, lastLink;
+
+    protected override async Task LoadAsync() => pending = await Invites.GetPendingAsync(CoachId);
+
+    private async Task SendAsync()
+    {
+        error = lastLink = null;
+        var result = await Invites.CreateAsync(CoachId, first, last, email, Nav.BaseUri);
+        if (!result.Success) { error = result.Error; return; }
+        lastLink = result.Link;
+        first = last = email = "";
+        await LoadAsync();
+    }
+
+    private async Task RevokeAsync(int id)
+    {
+        await Invites.RevokeAsync(CoachId, id);
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,82 @@
+@page "/coach/pass/{SessionId:int}"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject CoachService Coach
+
+<PageTitle>Pass – Coachportal</PageTitle>
+
+@if (s is null)
+{
+    <p class="muted">@(loaded ? "Passet finns inte eller är privat." : "Laddar…")</p>
+}
+else
+{
+    <a class="link row" style="gap:6px;margin-bottom:16px" href="/coach/klienter/@s.ClientId"><Icon Name="back" Size="16" /> @s.Client?.FullName</a>
+
+    <div class="page-head">
+        <div>
+            <h1>@s.Name</h1>
+            <p>@s.StartedAt.ToLocalTime().ToString("dddd d MMMM HH:mm") · @(s.CompletedAt is null ? "pågår" : $"{(int)(s.CompletedAt.Value - s.StartedAt).TotalMinutes} min")</p>
+        </div>
+        <div class="row">
+            @if (s.Kind == SessionKind.Private) { <span class="pill pill-muted"><Icon Name="share" Size="12" /> Privat pass delat med dig</span> }
+            else { <span class="pill pill-soft">PT-pass</span> }
+            <span class="pill">@s.Sets.Count set</span>
+            <span class="pill">@Kg(s.Sets.Sum(x => x.WeightKg * x.Reps))</span>
+        </div>
+    </div>
+
+    <div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+        <div class="stack">
+            @foreach (var g in s.Sets.GroupBy(x => x.Exercise!.Name))
+            {
+                <div class="card">
+                    <div class="card-title"><h3>@g.Key</h3><span class="dim small">Bästa: @g.Max(x => ClientTrainingService.Epley(x.WeightKg, x.Reps)).ToString("0.#") kg (1RM)</span></div>
+                    <table class="table">
+                        <thead><tr><th>Set</th><th>Vikt</th><th>Reps</th><th>RPE</th></tr></thead>
+                        @foreach (var set in g)
+                        {
+                            <tr><td class="muted">@set.SetNumber</td><td class="mono">@set.WeightKg.ToString("0.##") kg</td><td class="mono">@set.Reps</td><td class="mono">@(set.Rpe?.ToString("0.#") ?? "–")</td></tr>
+                        }
+                    </table>
+                </div>
+            }
+            @if (!s.Sets.Any()) { <div class="card empty">Inga set loggade.</div> }
+        </div>
+
+        <div class="stack">
+            @if (!string.IsNullOrEmpty(s.Notes))
+            {
+                <div class="card"><div class="dim small">Klientens anteckning</div><p class="mt-8">”@s.Notes”</p></div>
+            }
+            <div class="card">
+                <div class="card-title"><h3>Feedback</h3></div>
+                <textarea class="input" @bind="comment" placeholder="Bra jobbat! Nästa gång…"></textarea>
+                <button class="btn btn-primary mt-16" style="width:100%" @onclick="SaveAsync">@(s.CoachComment is null ? "Skicka feedback" : "Uppdatera feedback")</button>
+                @if (saved) { <div class="alert alert-ok mt-16" style="margin-bottom:0">Feedback sparad – klienten ser den i appen.</div> }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int SessionId { get; set; }
+    private WorkoutSession? s;
+    private bool loaded, saved;
+    private string comment = "";
+
+    protected override async Task LoadAsync()
+    {
+        s = await Coach.GetSessionAsync(CoachId, SessionId);
+        comment = s?.CoachComment ?? "";
+        loaded = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        saved = await Coach.CommentSessionAsync(CoachId, SessionId, comment);
+        await LoadAsync();
+    }
+}

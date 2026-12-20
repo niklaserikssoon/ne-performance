@@ -1,0 +1,90 @@
+@* Enserie-linjediagram (SVG). Titeln sätts av förälder – ingen legend behövs för en serie.
+   Hover: osynliga träffytor per punkt (större än markören) visar tooltip. *@
+
+<div class="chart-wrap">
+    @if (Points.Count == 0)
+    {
+        <div class="empty small">Ingen data ännu</div>
+    }
+    else
+    {
+        <svg class="chart" viewBox="0 0 @F(W) @F(H)" role="img" aria-label="@AriaLabel">
+            <defs>
+                <linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#D7FF3F" stop-opacity=".18" />
+                    <stop offset="100%" stop-color="#D7FF3F" stop-opacity="0" />
+                </linearGradient>
+            </defs>
+
+            @foreach (var t in Ticks)
+            {
+                <g>
+                    <line class="grid-line" x1="@F(PadL)" x2="@F(W - PadR)" y1="@F(Y(t))" y2="@F(Y(t))" />
+                    <text class="axis-label" x="@F(PadL - 8)" y="@F(Y(t) + 4)" text-anchor="end">@t.ToString("0")</text>
+                </g>
+            }
+            <text class="axis-label" x="@F(X(0))" y="@F(H - 6)" text-anchor="start">@Points[0].Date.ToLocalTime().ToString("d MMM")</text>
+            @if (Points.Count > 1)
+            {
+                <g><text class="axis-label" x="@F(X(Points.Count - 1))" y="@F(H - 6)" text-anchor="end">@Points[^1].Date.ToLocalTime().ToString("d MMM")</text></g>
+            }
+
+            <path class="area" d="@AreaPath" />
+            <path class="series" d="@LinePath" />
+
+            @for (var i = 0; i < Points.Count; i++)
+            {
+                var idx = i;
+                <rect class="hit" x="@F(X(idx) - HitW / 2)" y="@F(PadT)" width="@F(HitW)" height="@F(H - PadT - PadB)"
+                      @onmouseenter="() => hover = idx" @onmouseleave="() => hover = null" />
+                <circle class="dot @(hover == idx ? "on" : "")" cx="@F(X(idx))" cy="@F(Y(Points[idx].Value))" r="4" pointer-events="none" />
+            }
+            @if (hover is int h)
+            {
+                <line x1="@F(X(h))" x2="@F(X(h))" y1="@F(PadT)" y2="@F(H - PadB)" stroke="#444" stroke-width="1" pointer-events="none" />
+            }
+        </svg>
+
+        @if (hover is int hv)
+        {
+            <div class="chart-tooltip" style="left:@Pct(X(hv) / W);top:@Pct(Y(Points[hv].Value) / H)">
+                <strong class="mono">@Points[hv].Value.ToString("0.#") @Unit</strong>
+                <span class="dim"> · @Points[hv].Date.ToLocalTime().ToString("d MMM yyyy")</span>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<ProgressPoint> Points { get; set; } = [];
+    [Parameter] public string Unit { get; set; } = "kg";
+    [Parameter] public string AriaLabel { get; set; } = "Progressionsdiagram";
+
+    private const double W = 560, H = 200, PadL = 40, PadR = 12, PadT = 12, PadB = 26;
+    private int? hover;
+
+    private double Min => (double)Points.Min(p => p.Value);
+    private double Max => (double)Points.Max(p => p.Value);
+    private double Lo => Math.Floor(Min * 0.95 / 5) * 5;
+    private double Hi => Math.Max(Lo + 5, Math.Ceiling(Max * 1.03 / 5) * 5);
+    private double HitW => Points.Count <= 1 ? W : Math.Max(12, (W - PadL - PadR) / (Points.Count - 1));
+
+    private IEnumerable<double> Ticks
+    {
+        get
+        {
+            var step = (Hi - Lo) / 3;
+            for (var i = 0; i <= 3; i++) yield return Lo + step * i;
+        }
+    }
+
+    private double X(int i) => Points.Count <= 1 ? (PadL + W - PadR) / 2 : PadL + i * (W - PadL - PadR) / (Points.Count - 1);
+    private double Y(double v) => PadT + (1 - (v - Lo) / (Hi - Lo)) * (H - PadT - PadB);
+    private double Y(decimal v) => Y((double)v);
+
+    private static string F(double d) => d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    private static string Pct(double d) => (d * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    private string LinePath => "M" + string.Join(" L", Points.Select((p, i) => $"{F(X(i))},{F(Y(p.Value))}"));
+    private string AreaPath => LinePath + $" L{F(X(Points.Count - 1))},{F(H - PadB)} L{F(X(0))},{F(H - PadB)} Z";
+}

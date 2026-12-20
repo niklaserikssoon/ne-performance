@@ -1,0 +1,245 @@
+﻿@page "/"
+@using System.ComponentModel.DataAnnotations
+@inject LeadService Leads
+
+<PageTitle>@SiteContent.CompanyName – Personlig träning</PageTitle>
+
+<section class="hero">
+    <div class="container hero-grid">
+        <div>
+            <div class="eyebrow">@SiteContent.HeroEyebrow · @SiteContent.Location</div>
+            <h1>Bli starkare.<span class="accent">Varje vecka.</span></h1>
+            <p class="lead">@SiteContent.HeroText</p>
+            <div class="hero-actions">
+                <a class="btn btn-primary" href="#kontakt">Boka gratis konsultation <Icon Name="arrow" Size="18" /></a>
+                <a class="btn btn-ghost" href="#tjanster">Se priser</a>
+            </div>
+            <div class="hero-stats">
+                <div><strong>1:1</strong><span>Personlig coachning</span></div>
+                <div><strong>24/7</strong><span>Tillgång i appen</span></div>
+                <div><strong>100%</strong><span>Anpassat för dig</span></div>
+            </div>
+        </div>
+
+        <div class="phone" aria-hidden="true">
+            <div class="phone-screen stack">
+                <div class="row">
+                    <div class="avatar" style="width:34px;height:34px;font-size:12px">EL</div>
+                    <div><div class="dim" style="font-size:10px">Välkommen tillbaka</div><div style="font-size:15px">Emma</div></div>
+                </div>
+                <div class="card card-accent">
+                    <div class="row-between">
+                        <div><div class="small muted">Veckans pass</div><div class="phone-gauge">3 / 3</div></div>
+                        <div class="icon-circle" style="background:#0E0E0E;color:var(--accent)"><Icon Name="fire" /></div>
+                    </div>
+                    <div class="progress mt-8" style="background:rgba(0,0,0,.15)"><span style="width:100%;background:#0E0E0E"></span></div>
+                </div>
+                <div class="grid grid-2" style="gap:8px">
+                    <div class="card"><div class="dim" style="font-size:10px">Volym</div><div style="font-size:18px">8,4 t</div></div>
+                    <div class="card"><div class="dim" style="font-size:10px">Träningstid</div><div style="font-size:18px">2h 45m</div></div>
+                </div>
+                <div class="card">
+                    <span class="pill pill-soft" style="height:20px;font-size:10px">Nästa pass</span>
+                    <div class="mt-8">Helkropp 1</div>
+                    <div class="row-between mt-8">
+                        <span class="pill" style="height:22px;font-size:10px"><Icon Name="clock" Size="12" /> 60 min</span>
+                        <span class="btn-icon" style="width:30px;height:30px;display:grid;place-items:center"><Icon Name="play" Size="14" /></span>
+                    </div>
+                </div>
+                <div class="phone-tabbar">
+                    <div class="on"><Icon Name="home" Size="18" /><br />Hem</div>
+                    <div><Icon Name="dumbbell" Size="18" /><br />Pass</div>
+                    <div><Icon Name="chart" Size="18" /><br />Progress</div>
+                    <div><Icon Name="calendar" Size="18" /><br />Schema</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="om" class="section">
+    <div class="container grid grid-2" style="gap:48px;align-items:center">
+        <div class="about-photo">Plats för din bild<br />(lägg i wwwroot/img)</div>
+        <div>
+            <div class="eyebrow">Om mig</div>
+            <h2 class="section-title">@SiteContent.AboutTitle</h2>
+            <p class="section-lead">@SiteContent.AboutText</p>
+            <div class="row mt-24" style="flex-wrap:wrap">
+                @foreach (var f in SiteContent.AboutFacts)
+                {
+                    <span class="pill pill-soft"><Icon Name="check" Size="14" /> @f</span>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="tjanster" class="section">
+    <div class="container">
+        <div class="eyebrow">Tjänster & priser</div>
+        <h2 class="section-title">Välj ditt upplägg</h2>
+        <p class="section-lead">Alla upplägg inkluderar NE Performance-appen med ditt personliga program, träningsdagbok och uppföljning.</p>
+        <div class="grid grid-3 mt-32">
+            @foreach (var s in SiteContent.Services)
+            {
+                <div class="card service-card @(s.Featured ? "featured" : "")">
+                    <div class="row-between">
+                        <h3>@s.Name</h3>
+                        @if (s.Featured) { <span class="pill pill-accent">Populärast</span> }
+                    </div>
+                    <div class="service-price">@s.Price <small>@s.Period</small></div>
+                    <p class="muted small">@s.Description</p>
+                    <ul class="feature-list">
+                        @foreach (var f in s.Features) { <li><Icon Name="check" /> @f</li> }
+                    </ul>
+                    <a class="btn @(s.Featured ? "btn-primary" : "btn-ghost") mt-8" href="/?tjanst=@Uri.EscapeDataString(s.Name)#kontakt" style="margin-top:auto">Kom igång</a>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section id="appen" class="section">
+    <div class="container">
+        <div class="eyebrow">Appen</div>
+        <h2 class="section-title">Din coach – i fickan</h2>
+        <p class="section-lead">Appen är en del av själva PT-tjänsten. Du tränar efter ditt program, loggar varje set och får feedback – och kan använda den som din egen träningsdagbok även utanför våra pass.</p>
+        <div class="grid grid-3 mt-32">
+            @foreach (var (icon, title, text) in AppFeatures)
+            {
+                <div class="card app-feature">
+                    <div class="icon-circle"><Icon Name="@icon" /></div>
+                    <div><h4>@title</h4><p class="muted small mt-8">@text</p></div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section id="omdomen" class="section">
+    <div class="container">
+        <div class="eyebrow">Omdömen</div>
+        <h2 class="section-title">Vad klienterna säger</h2>
+        <div class="grid grid-3 mt-32">
+            @foreach (var t in SiteContent.Testimonials)
+            {
+                <div class="card stack">
+                    <div class="stars">@for (var i = 0; i < 5; i++) { <Icon Name="star" Size="16" /> }</div>
+                    <p>”@t.Text”</p>
+                    <div class="row-between mt-8">
+                        <span class="muted small">@t.Name</span>
+                        <span class="pill pill-soft">@t.Result</span>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section id="kontakt" class="section">
+    <div class="container grid grid-2" style="gap:48px">
+        <div>
+            <div class="eyebrow">Kontakt</div>
+            <h2 class="section-title">Redo att komma igång?</h2>
+            <p class="section-lead">Skicka en intresseanmälan så hör jag av mig inom 24 timmar för en kostnadsfri konsultation.</p>
+            <div class="stack mt-24 muted">
+                <div class="row"><Icon Name="mail" /> @SiteContent.Email</div>
+                <div class="row"><Icon Name="target" /> @SiteContent.Location</div>
+            </div>
+            <div class="card mt-32 row">
+                <div class="icon-circle"><Icon Name="lock" /></div>
+                <div class="grow">
+                    <div>Redan klient?</div>
+                    <div class="muted small">Logga in för att se ditt program.</div>
+                </div>
+                <a class="btn btn-ghost btn-sm" href="/logga-in">Logga in</a>
+            </div>
+        </div>
+
+        <div class="card" style="padding:28px">
+            @if (sent)
+            {
+                <div class="empty">
+                    <div class="icon-circle" style="margin:0 auto 16px;width:56px;height:56px"><Icon Name="check" /></div>
+                    <h3>Tack, @Form.Name!</h3>
+                    <p class="muted mt-8">Din anmälan är skickad. Jag hör av mig snart.</p>
+                </div>
+            }
+            else
+            {
+                <EditForm Model="Form" FormName="lead" OnValidSubmit="SubmitAsync" Enhance>
+                    <DataAnnotationsValidator />
+                    <div class="field">
+                        <label for="name">Namn</label>
+                        <InputText id="name" class="input" @bind-Value="Form.Name" />
+                        <ValidationMessage For="() => Form.Name" />
+                    </div>
+                    <div class="form-row">
+                        <div class="field">
+                            <label for="email">Mejl</label>
+                            <InputText id="email" class="input" @bind-Value="Form.Email" />
+                            <ValidationMessage For="() => Form.Email" />
+                        </div>
+                        <div class="field">
+                            <label for="phone">Telefon (valfritt)</label>
+                            <InputText id="phone" class="input" @bind-Value="Form.Phone" />
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="service">Intresserad av</label>
+                        <InputSelect id="service" class="input" @bind-Value="Form.Service">
+                            @foreach (var s in SiteContent.Services) { <option value="@s.Name">@s.Name</option> }
+                            <option value="Vet inte än">Vet inte än</option>
+                        </InputSelect>
+                    </div>
+                    <div class="field">
+                        <label for="msg">Berätta kort om dina mål</label>
+                        <InputTextArea id="msg" class="input" @bind-Value="Form.Message" />
+                    </div>
+                    <button class="btn btn-primary" style="width:100%" type="submit">Skicka intresseanmälan</button>
+                </EditForm>
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromForm(FormName = "lead")] private LeadForm Form { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "tjanst")] private string? PreselectedService { get; set; }
+    private bool sent;
+
+    private static readonly (string Icon, string Title, string Text)[] AppFeatures =
+    [
+        ("list", "Ditt program", "Alla pass med övningar, set, reps och målvikter – skapade för dig."),
+        ("dumbbell", "Logga varje set", "Vikt, reps och RPE. Se vad du lyfte förra gången direkt vid övningen."),
+        ("clock", "Vilotimer", "Automatisk vila mellan seten enligt ditt program."),
+        ("trophy", "Personliga rekord", "Följ din progression och fira nya PR."),
+        ("chat", "Feedback från coach", "Kommentarer på dina pass och veckovisa check-ins."),
+        ("lock", "Privat träningsdagbok", "Egen träning är privat – du väljer själv vad du delar."),
+    ];
+
+    protected override void OnInitialized()
+    {
+        Form ??= new();
+        Form.Service ??= PreselectedService ?? SiteContent.Services[1].Name;
+    }
+
+    private async Task SubmitAsync()
+    {
+        await Leads.SubmitAsync(new Lead
+        {
+            Name = Form.Name.Trim(), Email = Form.Email.Trim(), Phone = Form.Phone,
+            Service = Form.Service, Message = Form.Message
+        });
+        sent = true;
+    }
+
+    public class LeadForm
+    {
+        [Required(ErrorMessage = "Ange ditt namn"), StringLength(100)] public string Name { get; set; } = "";
+        [Required(ErrorMessage = "Ange din mejladress"), EmailAddress(ErrorMessage = "Ogiltig mejladress")] public string Email { get; set; } = "";
+        [StringLength(30)] public string? Phone { get; set; }
+        public string? Service { get; set; }
+        [StringLength(2000)] public string? Message { get; set; }
+    }
+}

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:NePerformance.Mobile.ViewModels"
+             xmlns:dto="clr-namespace:NePerformance.Shared;assembly=NePerformance.Shared"
+             x:Class="NePerformance.Mobile.Pages.ProgressPage"
+             x:DataType="vm:ProgressViewModel"
+             Shell.NavBarIsVisible="False">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20,24,20,24" Spacing="14">
+            <Label Text="Progress" Style="{StaticResource H1}" />
+            <Label Text="{Binding Error}" TextColor="{StaticResource Bad}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" />
+
+            <Label Text="Personliga rekord" Style="{StaticResource H2}" />
+            <Label Text="Uppskattat 1RM baserat på dina bästa set" Style="{StaticResource Dim}" Margin="0,-10,0,0" />
+            <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" BindableLayout.ItemsSource="{Binding Records}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="dto:PersonalRecordDto">
+                        <Border Style="{StaticResource Card}" FlexLayout.Basis="48.5%" Margin="0,0,0,10" Padding="14">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding ExerciseName}" Style="{StaticResource Muted}" LineBreakMode="TailTruncation" />
+                                <Label>
+                                    <Label.FormattedText>
+                                        <FormattedString>
+                                            <Span Text="{Binding Estimated1Rm, Converter={StaticResource Kg}}" FontSize="26" />
+                                            <Span Text=" kg" FontSize="12" TextColor="{StaticResource Text2}" />
+                                        </FormattedString>
+                                    </Label.FormattedText>
+                                </Label>
+                                <Label Style="{StaticResource Dim}" TextColor="{StaticResource Accent}">
+                                    <Label.FormattedText>
+                                        <FormattedString>
+                                            <Span Text="{Binding WeightKg, Converter={StaticResource Kg}}" />
+                                            <Span Text=" kg × " />
+                                            <Span Text="{Binding Reps}" />
+                                        </FormattedString>
+                                    </Label.FormattedText>
+                                </Label>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </FlexLayout>
+
+            <Label Text="Träningsdagbok" Style="{StaticResource H2}" Margin="0,8,0,0" />
+            <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding History}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryRow">
+                        <Border Style="{StaticResource Card}" Padding="16">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Name}" FontSize="16" />
+                                        <Label Text="{Binding Sub}" Style="{StaticResource Dim}" />
+                                    </VerticalStackLayout>
+                                    <Border Grid.Column="1" Style="{StaticResource Pill}" VerticalOptions="Center" IsVisible="{Binding IsPrivate}">
+                                        <Label Text="Eget" Style="{StaticResource PillLabel}" />
+                                    </Border>
+                                    <Border Grid.Column="1" Style="{StaticResource PillAccent}" VerticalOptions="Center" IsVisible="{Binding IsPrivate, Converter={StaticResource Not}}">
+                                        <Label Text="PT" Style="{StaticResource PillLabel}" TextColor="{StaticResource AccentInk}" />
+                                    </Border>
+                                </Grid>
+                                <Border Style="{StaticResource CardInner}" Padding="12" IsVisible="{Binding HasComment}">
+                                    <VerticalStackLayout>
+                                        <Label Text="Feedback från coach" Style="{StaticResource Dim}" />
+                                        <Label Text="{Binding Dto.CoachComment}" TextColor="{StaticResource Accent}" FontSize="14" />
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsPrivate}">
+                                    <Label Text="Dela med coach" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                                    <Switch Grid.Column="1" IsToggled="{Binding Shared}" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+                <BindableLayout.EmptyView>
+                    <Label Text="Inga genomförda pass ännu." Style="{StaticResource Dim}" />
+                </BindableLayout.EmptyView>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

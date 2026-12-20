@@ -1,0 +1,101 @@
+@page "/coach"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject CoachService Coach
+
+<PageTitle>Översikt – Coachportal</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>Översikt</h1>
+        <p>@DateTime.Today.ToString("dddd d MMMM", Sv) · vecka @System.Globalization.ISOWeek.GetWeekOfYear(DateTime.Today)</p>
+    </div>
+    <a class="btn btn-primary" href="/coach/inbjudningar"><Icon Name="plus" Size="18" /> Bjud in klient</a>
+</div>
+
+@if (data is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else
+{
+    <div class="grid grid-4">
+        <div class="card card-accent stat">
+            <div class="row-between"><span class="stat-label muted">Aktiva klienter</span><Icon Name="users" /></div>
+            <div class="stat-value">@data.ActiveClients</div>
+        </div>
+        <div class="card stat">
+            <div class="row-between"><span class="stat-label">Genomförda pass</span><span class="dim small">denna vecka</span></div>
+            <div class="stat-value">@data.CompletedSessionsThisWeek</div>
+        </div>
+        <div class="card stat">
+            <div class="row-between"><span class="stat-label">Missade pass</span><span class="dim small">denna vecka</span></div>
+            <div class="stat-value" style="color:@(data.MissedThisWeek > 0 ? "var(--bad)" : "inherit")">@data.MissedThisWeek</div>
+        </div>
+        <div class="card stat">
+            <div class="row-between"><span class="stat-label">Olästa meddelanden</span><Icon Name="chat" /></div>
+            <div class="stat-value">@data.UnreadMessages</div>
+        </div>
+    </div>
+
+    <div class="grid mt-24" style="grid-template-columns: minmax(0,1.3fr) minmax(0,1fr)">
+        <div class="card">
+            <div class="card-title"><h3>Mina klienter</h3><a class="link" href="/coach/klienter">Se alla</a></div>
+            <div class="stack">
+                @foreach (var c in data.Clients.Where(c => c.IsActive))
+                {
+                    var pct = c.PlannedThisWeek == 0 ? 0 : 100 * c.DoneThisWeek / c.PlannedThisWeek;
+                    <a class="client-row" href="/coach/klienter/@c.Id">
+                        <div class="avatar">@c.Initials</div>
+                        <div class="grow">
+                            <div>@c.Name</div>
+                            <div class="muted small">@(c.ProgramName ?? "Inget program")</div>
+                        </div>
+                        <div style="width:150px">
+                            <div class="small row-between"><span class="muted">Veckan</span><span class="mono">@c.DoneThisWeek av @c.PlannedThisWeek pass</span></div>
+                            <div class="progress mt-8"><span style="width:@(pct)%"></span></div>
+                        </div>
+                    </a>
+                }
+                @if (!data.Clients.Any())
+                {
+                    <div class="empty">Inga klienter ännu. <a class="link" href="/coach/inbjudningar">Bjud in din första klient</a></div>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title"><h3>Senaste aktivitet</h3></div>
+            @foreach (var a in data.RecentActivity)
+            {
+                <a class="activity" href="/coach/pass/@a.SessionId">
+                    <div class="icon-circle" style="width:36px;height:36px"><Icon Name="check" Size="18" /></div>
+                    <div class="grow">
+                        <div class="small"><strong style="font-weight:500">@a.ClientName</strong> slutförde <span class="accent">@a.SessionName</span></div>
+                        <div class="dim small">@Ago(a.CompletedAt) · @a.SetCount set · @Kg(a.VolumeKg)@(a.IsSharedPrivate ? " · delat privat pass" : "")</div>
+                    </div>
+                    @if (!a.HasComment) { <span class="pill pill-muted">Ge feedback</span> }
+                </a>
+            }
+            @if (!data.RecentActivity.Any()) { <div class="empty small">Ingen aktivitet ännu.</div> }
+
+            @if (data.NewLeads > 0)
+            {
+                <a class="card row mt-16" href="/coach/forfragningar" style="background:var(--surface-2)">
+                    <div class="icon-circle"><Icon Name="inbox" /></div>
+                    <div class="grow"><div>@data.NewLeads nya intresseanmälningar</div><div class="dim small">Från hemsidan</div></div>
+                    <Icon Name="arrow" />
+                </a>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private CoachDashboard? data;
+    private static readonly System.Globalization.CultureInfo Sv = new("sv-SE");
+
+    protected override async Task LoadAsync() => data = await Coach.GetDashboardAsync(CoachId);
+}

@@ -1,0 +1,355 @@
+@page "/coach/klienter/{ClientId}"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject CoachService Coach
+@inject ProgramService Programs
+
+<PageTitle>@(d?.Client.FullName ?? "Klient") – Coachportal</PageTitle>
+
+@if (d is null)
+{
+    <p class="muted">@(loaded ? "Klienten hittades inte." : "Laddar…")</p>
+}
+else
+{
+    <a class="link row" style="gap:6px;margin-bottom:16px" href="/coach/klienter"><Icon Name="back" Size="16" /> Alla klienter</a>
+
+    <div class="page-head">
+        <div class="row" style="gap:16px">
+            <div class="avatar avatar-lg">@d.Client.Initials</div>
+            <div>
+                <h1>@d.Client.FullName</h1>
+                <p>@d.Client.Email · klient sedan @d.Client.CreatedAt.ToLocalTime().ToString("d MMM yyyy")</p>
+            </div>
+        </div>
+        <div class="row">
+            @if (!d.Client.IsActive) { <span class="pill pill-muted">Inaktiv</span> }
+            <span class="pill pill-soft"><Icon Name="list" Size="14" /> @(d.Program?.Name ?? "Inget program")</span>
+        </div>
+    </div>
+
+    <div class="tabs">
+        @foreach (var t in Tabs)
+        {
+            <button class="tab @(tab == t ? "active" : "")" @onclick="() => tab = t">@t</button>
+        }
+    </div>
+
+    @switch (tab)
+    {
+        case "Översikt":
+            <div class="card">
+                <div class="card-title"><h3>Denna vecka</h3><span class="dim small">Endast PT-pass och delade pass visas</span></div>
+                <div class="week-strip">
+                    @for (var i = 0; i < 7; i++)
+                    {
+                        var date = ScheduleBuilder.StartOfWeek(DateOnly.FromDateTime(DateTime.Today)).AddDays(i);
+                        <div class="week-day @(date == DateOnly.FromDateTime(DateTime.Today) ? "today" : "")">
+                            <div class="d">@SvDays[(int)date.DayOfWeek] @date.Day</div>
+                            @foreach (var s in d.ThisWeek.Where(x => x.Date == date))
+                            {
+                                <div class="week-item @s.Status" title="@StatusText(s.Status)">@s.Name</div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="grid grid-2 mt-16">
+                <div class="card">
+                    <div class="card-title"><h3>Personliga rekord</h3><span class="dim small">uppskattat 1RM</span></div>
+                    @foreach (var r in d.Records.Take(6))
+                    {
+                        <div class="activity">
+                            <div class="icon-circle" style="width:34px;height:34px"><Icon Name="trophy" Size="16" /></div>
+                            <div class="grow">@r.ExerciseName<div class="dim small">@r.WeightKg.ToString("0.#") kg × @r.Reps · @r.Date.ToLocalTime().ToString("d MMM")</div></div>
+                            <strong class="mono" style="font-weight:500">@r.Estimated1Rm.ToString("0.#") kg</strong>
+                        </div>
+                    }
+                    @if (!d.Records.Any()) { <div class="empty small">Inga loggade set ännu.</div> }
+                </div>
+                <div class="card">
+                    <div class="card-title"><h3>Mål</h3></div>
+                    @GoalsList
+                </div>
+            </div>
+            break;
+
+        case "Program":
+            @if (d.Program is null)
+            {
+                <div class="card empty">
+                    <p>@d.Client.FirstName har inget aktivt program.</p>
+                    <div class="row mt-16" style="justify-content:center">
+                        <select class="input" style="width:260px" @bind="templateId">
+                            <option value="0">Välj programmall…</option>
+                            @foreach (var t in templates) { <option value="@t.Id">@t.Name</option> }
+                        </select>
+                        <button class="btn btn-primary" disabled="@(templateId == 0)" @onclick="AssignAsync">Tilldela</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="row-between" style="margin-bottom:16px">
+                    <p class="muted">@d.Program.Description</p>
+                    <div class="row">
+                        <select class="input input-sm" style="width:220px" @bind="templateId">
+                            <option value="0">Byt till mall…</option>
+                            @foreach (var t in templates) { <option value="@t.Id">@t.Name</option> }
+                        </select>
+                        <button class="btn btn-dark btn-sm" disabled="@(templateId == 0)" @onclick="AssignAsync">Tilldela</button>
+                        <a class="btn btn-primary btn-sm" href="/coach/program/@d.Program.Id">Anpassa program</a>
+                    </div>
+                </div>
+                <div class="grid grid-2">
+                    @foreach (var w in d.Program.Workouts)
+                    {
+                        <div class="workout-block">
+                            <div class="row-between">
+                                <h3 style="font-size:16px">@w.Name</h3>
+                                <span class="pill">@Day(w.PlannedDay)</span>
+                            </div>
+                            <div class="dim small">@w.Focus · ca @w.EstimatedMinutes min</div>
+                            <table class="table mt-8">
+                                @foreach (var e in w.Exercises)
+                                {
+                                    <tr><td>@e.Exercise?.Name</td><td class="muted mono">@e.Sets × @e.Reps</td><td class="muted mono">@(e.TargetWeightKg is > 0 ? $"{e.TargetWeightKg:0.#} kg" : "")</td></tr>
+                                }
+                            </table>
+                        </div>
+                    }
+                </div>
+            }
+            break;
+
+        case "Historik":
+            <div class="card" style="padding:8px 12px">
+                <table class="table">
+                    <thead><tr><th>Datum</th><th>Pass</th><th>Typ</th><th>Set</th><th>Volym</th><th>Feedback</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in d.History)
+                        {
+                            <tr class="clickable" @onclick='() => Nav.NavigateTo($"/coach/pass/{h.Id}")'>
+                                <td class="muted">@h.Date.ToLocalTime().ToString("ddd d MMM")</td>
+                                <td>@h.Name</td>
+                                <td>@if (h.Kind == SessionKind.PT) { <span class="pill pill-soft">PT</span> } else { <span class="pill pill-muted"><Icon Name="share" Size="12" /> Delat</span> }</td>
+                                <td class="mono">@h.SetCount</td>
+                                <td class="mono">@Kg(h.VolumeKg)</td>
+                                <td>@if (h.CoachComment is null) { <span class="pill pill-warn">Saknas</span> } else { <span class="pill pill-good">Given</span> }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (!d.History.Any()) { <div class="empty">Inga genomförda pass ännu.</div> }
+            </div>
+            <p class="dim small mt-16 row"><Icon Name="lock" Size="14" /> Klientens privata pass visas inte här om de inte aktivt delats med dig.</p>
+            break;
+
+        case "Progression":
+            @if (!d.Progress.Any())
+            {
+                <div class="card empty">Det behövs minst två loggade pass per övning för att visa progression.</div>
+            }
+            else
+            {
+                <div class="row" style="margin-bottom:16px;flex-wrap:wrap">
+                    @foreach (var p in d.Progress)
+                    {
+                        <button class="tab @(selectedExercise == p.ExerciseId ? "active" : "")" @onclick="() => selectedExercise = p.ExerciseId">@p.ExerciseName</button>
+                    }
+                </div>
+                var prog = d.Progress.FirstOrDefault(p => p.ExerciseId == selectedExercise) ?? d.Progress[0];
+                var first = prog.Points[0].Value; var last = prog.Points[^1].Value;
+                <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+                    <div class="card">
+                        <div class="card-title">
+                            <h3>@prog.ExerciseName – uppskattat 1RM</h3>
+                            <button class="link" style="background:none;border:none;cursor:pointer" @onclick="() => showTable = !showTable">@(showTable ? "Visa diagram" : "Visa tabell")</button>
+                        </div>
+                        @if (showTable)
+                        {
+                            <table class="table">
+                                <thead><tr><th>Datum</th><th>Uppskattat 1RM</th></tr></thead>
+                                @foreach (var pt in prog.Points) { <tr><td class="muted">@pt.Date.ToLocalTime().ToString("d MMM yyyy")</td><td class="mono">@pt.Value.ToString("0.#") kg</td></tr> }
+                            </table>
+                        }
+                        else
+                        {
+                            <LineChart Points="prog.Points" AriaLabel="@($"Progression {prog.ExerciseName}")" />
+                        }
+                    </div>
+                    <div class="stack">
+                        <div class="card stat"><div class="stat-label">Start</div><div class="stat-value">@first.ToString("0.#")<span class="stat-unit">kg</span></div></div>
+                        <div class="card stat"><div class="stat-label">Nu</div><div class="stat-value">@last.ToString("0.#")<span class="stat-unit">kg</span></div></div>
+                        <div class="card card-accent stat"><div class="stat-label muted">Förändring</div><div class="stat-value">@((last - first) >= 0 ? "+" : "")@((last - first).ToString("0.#"))<span class="stat-unit" style="color:inherit">kg</span></div></div>
+                    </div>
+                </div>
+                @if (d.Measurements.Count > 1)
+                {
+                    <div class="card mt-16">
+                        <div class="card-title"><h3>Kroppsvikt</h3></div>
+                        <LineChart Points="d.Measurements.Where(m => m.WeightKg != null).Select(m => new ProgressPoint(m.Date.ToDateTime(TimeOnly.MinValue), m.WeightKg!.Value)).ToList()" AriaLabel="Kroppsvikt" />
+                    </div>
+                }
+            }
+            break;
+
+        case "Mål":
+            <div class="grid grid-2">
+                <div class="card">
+                    <div class="card-title"><h3>Mål</h3></div>
+                    @GoalsList
+                </div>
+                <div class="card">
+                    <div class="card-title"><h3>Nytt mål</h3></div>
+                    <div class="field"><label>Mål</label><input class="input" @bind="newGoal" placeholder="t.ex. Knäböj 100 kg" /></div>
+                    <div class="field"><label>Måldatum (valfritt)</label><input class="input" type="date" @bind="newGoalDate" /></div>
+                    <button class="btn btn-primary" @onclick="AddGoalAsync">Lägg till mål</button>
+                </div>
+            </div>
+            break;
+
+        case "Check-in":
+            <div class="stack">
+                @foreach (var c in d.CheckIns)
+                {
+                    <div class="card">
+                        <div class="row-between">
+                            <h3 style="font-size:16px">Vecka @System.Globalization.ISOWeek.GetWeekOfYear(c.WeekStart.ToDateTime(TimeOnly.MinValue))</h3>
+                            <div class="row">
+                                <span class="pill">Energi @c.Energy/5</span>
+                                <span class="pill">Sömn @c.Sleep/5</span>
+                                <span class="pill @(c.Stress >= 4 ? "pill-warn" : "")">Stress @c.Stress/5</span>
+                            </div>
+                        </div>
+                        @if (c.Comment is not null) { <p class="mt-8">”@c.Comment”</p> }
+                        @if (c.CoachReply is not null)
+                        {
+                            <div class="alert alert-ok mt-16" style="margin-bottom:0"><strong>Ditt svar:</strong> @c.CoachReply</div>
+                        }
+                        else
+                        {
+                            <div class="row mt-16">
+                                <input class="input input-sm grow" placeholder="Svara på check-in…" @bind="replies[c.Id]" />
+                                <button class="btn btn-primary btn-sm" @onclick="() => ReplyAsync(c.Id)">Svara</button>
+                            </div>
+                        }
+                    </div>
+                }
+                @if (!d.CheckIns.Any()) { <div class="card empty">Inga check-ins ännu.</div> }
+            </div>
+            break;
+
+        case "Anteckningar":
+            <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)">
+                <div class="card">
+                    <div class="card-title"><h3>Ny anteckning</h3><span class="dim small row"><Icon Name="lock" Size="12" /> Endast för dig</span></div>
+                    <textarea class="input" @bind="newNote" placeholder="Skador, preferenser, observationer…"></textarea>
+                    <button class="btn btn-primary mt-16" @onclick="AddNoteAsync">Spara anteckning</button>
+                </div>
+                <div class="stack">
+                    @foreach (var n in d.Notes)
+                    {
+                        <div class="card"><div class="dim small">@n.CreatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm")</div><p class="mt-8">@n.Text</p></div>
+                    }
+                </div>
+            </div>
+            break;
+
+        case "Chatt":
+            <div class="card empty">
+                <div class="icon-circle" style="margin:0 auto 12px"><Icon Name="chat" /></div>
+                <p>Realtidschatten (SignalR) byggs i nästa steg.</p>
+            </div>
+            break;
+    }
+}
+
+@code {
+    [Parameter] public string ClientId { get; set; } = "";
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+
+    private static readonly string[] Tabs = ["Översikt", "Program", "Historik", "Progression", "Mål", "Check-in", "Anteckningar", "Chatt"];
+    private string tab = "Översikt";
+    private ClientDetail? d;
+    private bool loaded;
+    private List<TrainingProgram> templates = [];
+    private int templateId;
+    private int selectedExercise;
+    private bool showTable;
+    private string newNote = "", newGoal = "";
+    private DateOnly? newGoalDate;
+    private Dictionary<int, string> replies = new();
+
+    protected override async Task LoadAsync()
+    {
+        d = await Coach.GetClientDetailAsync(CoachId, ClientId);
+        templates = (await Programs.GetProgramsAsync(CoachId)).Where(p => p.IsTemplate).ToList();
+        if (d is not null)
+        {
+            foreach (var c in d.CheckIns) replies.TryAdd(c.Id, "");
+            if (selectedExercise == 0 && d.Progress.Any()) selectedExercise = d.Progress[0].ExerciseId;
+        }
+        loaded = true;
+    }
+
+    private RenderFragment GoalsList => __builder =>
+    {
+        if (d!.Goals.Count == 0)
+        {
+            <div class="empty small">Inga mål satta.</div>
+        }
+        foreach (var g in d.Goals)
+        {
+            <div class="activity">
+                <button class="icon-circle" style="width:30px;height:30px;border:none;cursor:pointer;background:@(g.IsAchieved ? "var(--accent)" : "var(--surface-3)")" title="Markera som uppnått" @onclick="() => ToggleGoalAsync(g.Id)">
+                    @if (g.IsAchieved) { <Icon Name="check" Size="16" /> }
+                </button>
+                <div class="grow" style="@(g.IsAchieved ? "text-decoration:line-through;color:var(--text-3)" : "")">@g.Title</div>
+                @if (g.TargetDate is not null) { <span class="pill"><Icon Name="calendar" Size="12" /> @g.TargetDate.Value.ToString("d MMM")</span> }
+            </div>
+        }
+    };
+
+    private static string StatusText(SessionStatus s) => s switch
+    {
+        SessionStatus.Completed => "Genomfört", SessionStatus.Missed => "Missat",
+        SessionStatus.InProgress => "Pågår", _ => "Planerat"
+    };
+
+    private async Task AssignAsync()
+    {
+        await Programs.AssignTemplateAsync(CoachId, templateId, ClientId);
+        templateId = 0;
+        await LoadAsync();
+    }
+
+    private async Task AddNoteAsync()
+    {
+        await Coach.AddNoteAsync(CoachId, ClientId, newNote);
+        newNote = "";
+        await LoadAsync();
+    }
+
+    private async Task AddGoalAsync()
+    {
+        await Coach.AddGoalAsync(CoachId, ClientId, newGoal, newGoalDate);
+        newGoal = ""; newGoalDate = null;
+        await LoadAsync();
+    }
+
+    private async Task ToggleGoalAsync(int id)
+    {
+        await Coach.ToggleGoalAsync(CoachId, id);
+        await LoadAsync();
+    }
+
+    private async Task ReplyAsync(int id)
+    {
+        if (string.IsNullOrWhiteSpace(replies[id])) return;
+        await Coach.ReplyCheckInAsync(CoachId, id, replies[id]);
+        await LoadAsync();
+    }
+}

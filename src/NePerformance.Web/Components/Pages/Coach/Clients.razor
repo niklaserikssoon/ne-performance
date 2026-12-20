@@ -1,0 +1,68 @@
+@page "/coach/klienter"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject CoachService Coach
+@inject NavigationManager Nav
+
+<PageTitle>Klienter – Coachportal</PageTitle>
+
+<div class="page-head">
+    <div><h1>Klienter</h1><p>@clients.Count(c => c.IsActive) aktiva · @clients.Count(c => !c.IsActive) inaktiva</p></div>
+    <div class="row">
+        <input class="input" style="width:240px;height:42px" placeholder="Sök klient…" @bind="search" @bind:event="oninput" />
+        <a class="btn btn-primary btn-sm" style="height:42px" href="/coach/inbjudningar"><Icon Name="plus" Size="16" /> Bjud in</a>
+    </div>
+</div>
+
+<div class="card" style="padding:8px 12px">
+    <table class="table">
+        <thead>
+            <tr><th>Klient</th><th>Program</th><th>Denna vecka</th><th>Senaste pass</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var c in Filtered)
+            {
+                <tr class="clickable" @onclick="() => Nav.NavigateTo(TrimUrl(c.Id))">
+                    <td>
+                        <div class="row">
+                            <div class="avatar" style="width:36px;height:36px;font-size:12px">@c.Initials</div>
+                            <div><div>@c.Name</div><div class="dim small">@c.Email</div></div>
+                        </div>
+                    </td>
+                    <td class="muted">@(c.ProgramName ?? "–")</td>
+                    <td class="mono">@c.DoneThisWeek / @c.PlannedThisWeek</td>
+                    <td class="muted">@Ago(c.LastWorkout)</td>
+                    <td>
+                        @if (c.IsActive) { <span class="pill pill-good">Aktiv</span> } else { <span class="pill pill-muted">Inaktiv</span> }
+                    </td>
+                    <td style="text-align:right">
+                        <button class="btn btn-xs @(c.IsActive ? "btn-danger" : "btn-dark")" @onclick="() => ToggleAsync(c)" @onclick:stopPropagation>
+                            @(c.IsActive ? "Inaktivera" : "Aktivera")
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (!Filtered.Any()) { <div class="empty">Inga klienter hittades.</div> }
+</div>
+
+@code {
+    private List<ClientRow> clients = [];
+    private string search = "";
+
+    private IEnumerable<ClientRow> Filtered => clients.Where(c =>
+        string.IsNullOrWhiteSpace(search) || c.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || c.Email.Contains(search, StringComparison.OrdinalIgnoreCase));
+
+    private static string TrimUrl(string id) => $"/coach/klienter/{id}";
+
+    protected override async Task LoadAsync() => clients = await Coach.GetClientsAsync(CoachId);
+
+    private async Task ToggleAsync(ClientRow c)
+    {
+        await Coach.SetClientActiveAsync(CoachId, c.Id, !c.IsActive);
+        await LoadAsync();
+    }
+}

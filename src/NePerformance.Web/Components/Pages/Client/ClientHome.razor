@@ -1,0 +1,91 @@
+@page "/klient"
+@attribute [Authorize(Roles = Roles.Client)]
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<AppUser> Users
+@inject ClientTrainingService Training
+
+<PageTitle>Min träning – @SiteContent.CompanyName</PageTitle>
+
+<div class="container" style="padding:40px 0">
+    @if (Welcome == 1)
+    {
+        <div class="alert alert-ok">Ditt konto är aktiverat! Ladda ner appen och logga in med din mejladress.</div>
+    }
+
+    <div class="page-head">
+        <div>
+            <div class="muted small">Välkommen tillbaka</div>
+            <h1>@dash?.User.FirstName</h1>
+        </div>
+        <form method="post" action="/konto/logga-ut">
+            <AntiforgeryToken />
+            <button class="btn btn-ghost btn-sm" type="submit"><Icon Name="logout" Size="16" /> Logga ut</button>
+        </form>
+    </div>
+
+    @if (dash is not null)
+    {
+        <div class="grid grid-3">
+            <div class="card card-accent stat">
+                <div class="row-between"><span class="stat-label muted">Pass denna vecka</span><Icon Name="fire" /></div>
+                <div class="stat-value">@dash.SessionsThisWeek<span class="stat-unit" style="color:inherit">/ @dash.SessionsTargetThisWeek</span></div>
+            </div>
+            <div class="card stat">
+                <div class="stat-label">Volym denna vecka</div>
+                <div class="stat-value">@((dash.VolumeThisWeekKg / 1000).ToString("0.#"))<span class="stat-unit">ton</span></div>
+            </div>
+            <div class="card stat">
+                <div class="stat-label">Träningstid</div>
+                <div class="stat-value">@(dash.MinutesThisWeek / 60)h @(dash.MinutesThisWeek % 60)m</div>
+            </div>
+        </div>
+
+        <div class="grid grid-2 mt-24">
+            <div class="card">
+                <div class="card-title"><h3>Kommande pass</h3><span class="pill pill-soft">@dash.ProgramName</span></div>
+                @foreach (var s in dash.Upcoming)
+                {
+                    <div class="activity">
+                        <div class="icon-circle" style="width:36px;height:36px"><Icon Name="dumbbell" Size="18" /></div>
+                        <div class="grow">@s.Name<div class="dim small">@s.Date.ToString("dddd d MMM") · @s.EstimatedMinutes min</div></div>
+                    </div>
+                }
+                @if (!dash.Upcoming.Any()) { <div class="empty small">Inga planerade pass.</div> }
+            </div>
+            <div class="card">
+                <div class="card-title"><h3>Senaste passen</h3></div>
+                @foreach (var h in history)
+                {
+                    <div class="activity">
+                        <div class="grow">@h.Name<div class="dim small">@h.Date.ToLocalTime().ToString("d MMM") · @h.SetCount set</div></div>
+                        @if (h.Kind == SessionKind.Private && !h.SharedWithCoach) { <span class="pill pill-muted"><Icon Name="lock" Size="12" /> Privat</span> }
+                        @if (h.CoachComment is not null) { <span class="pill pill-soft"><Icon Name="chat" Size="12" /> Feedback</span> }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mt-24 row" style="gap:20px">
+            <div class="icon-circle" style="width:56px;height:56px"><Icon Name="phone" Size="26" /></div>
+            <div class="grow">
+                <h3>Träna med appen</h3>
+                <p class="muted small mt-8">Logga set, vikter och RPE, använd vilotimern och se tidigare resultat direkt vid varje övning. Ladda ner NE Performance-appen och logga in med samma konto.</p>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "valkommen")] private int? Welcome { get; set; }
+    private ClientDashboardDto? dash;
+    private List<SessionHistoryDto> history = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await Users.GetUserAsync((await AuthState).User);
+        if (user is null) return;
+        dash = await Training.GetDashboardAsync(user);
+        history = (await Training.GetHistoryAsync(user.Id, 6));
+    }
+}

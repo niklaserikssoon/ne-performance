@@ -1,0 +1,66 @@
+@page "/coach/program"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject ProgramService Programs
+@inject NavigationManager Nav
+
+<PageTitle>Program – Coachportal</PageTitle>
+
+<div class="page-head">
+    <div><h1>Träningsprogram</h1><p>Återanvändbara mallar och klienternas individuella program.</p></div>
+</div>
+
+<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+    <div class="stack">
+        <h3 class="muted" style="font-size:14px">Mallar</h3>
+        <div class="grid grid-2">
+            @foreach (var p in programs.Where(p => p.IsTemplate))
+            {
+                @Card(p)
+            }
+        </div>
+        <h3 class="muted mt-16" style="font-size:14px">Klientprogram</h3>
+        <div class="grid grid-2">
+            @foreach (var p in programs.Where(p => !p.IsTemplate).OrderByDescending(p => p.IsActive))
+            {
+                @Card(p)
+            }
+        </div>
+    </div>
+
+    <div class="card" style="align-self:start">
+        <div class="card-title"><h3>Ny programmall</h3></div>
+        <div class="field"><label>Namn</label><input class="input" @bind="name" placeholder="t.ex. Hypertrofi 4 dagar" /></div>
+        <div class="field"><label>Beskrivning</label><textarea class="input" @bind="description"></textarea></div>
+        <button class="btn btn-primary" style="width:100%" disabled="@string.IsNullOrWhiteSpace(name)" @onclick="CreateAsync">Skapa och öppna byggaren</button>
+    </div>
+</div>
+
+@code {
+    private List<TrainingProgram> programs = [];
+    private string name = "", description = "";
+
+    protected override async Task LoadAsync() => programs = await Programs.GetProgramsAsync(CoachId);
+
+    private RenderFragment Card(TrainingProgram p) => __builder =>
+    {
+        <a class="card stack" href="/coach/program/@p.Id" style="gap:8px">
+            <div class="row-between">
+                <h3 style="font-size:16px">@p.Name</h3>
+                @if (p.IsTemplate) { <span class="pill pill-soft">Mall</span> }
+                else if (p.IsActive) { <span class="pill pill-good">Aktivt</span> }
+                else { <span class="pill pill-muted">Avslutat</span> }
+            </div>
+            @if (p.Client is not null) { <div class="small">@p.Client.FullName</div> }
+            <div class="muted small">@p.Workouts.Count pass · @p.Workouts.Sum(w => w.Exercises.Count) övningar</div>
+        </a>
+    };
+
+    private async Task CreateAsync()
+    {
+        var p = await Programs.CreateAsync(CoachId, name, description, null);
+        Nav.NavigateTo($"/coach/program/{p.Id}");
+    }
+}

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:NePerformance.Mobile.ViewModels"
+             xmlns:dto="clr-namespace:NePerformance.Shared;assembly=NePerformance.Shared"
+             x:Class="NePerformance.Mobile.Pages.HomePage"
+             x:DataType="vm:HomeViewModel"
+             Shell.NavBarIsVisible="False">
+
+    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding RefreshCommand}">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,24,20,32" Spacing="14">
+
+                <!-- Header -->
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,0,0,6">
+                    <Border WidthRequest="48" HeightRequest="48" StrokeShape="RoundRectangle 24" BackgroundColor="{StaticResource Surface3}" Stroke="#3A3A3A">
+                        <Label Text="{Binding Initials}" TextColor="{StaticResource Accent}" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="{Binding Greeting}" Style="{StaticResource Muted}" />
+                        <Label Text="{Binding FirstName}" Style="{StaticResource H2}" FontSize="24" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <Label Text="{Binding Error}" TextColor="{StaticResource Bad}" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" />
+
+                <!-- Veckans pass (lime-kort) -->
+                <Border Style="{StaticResource CardAccent}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                        <HorizontalStackLayout Spacing="8">
+                            <Border WidthRequest="30" HeightRequest="30" StrokeShape="RoundRectangle 15" BackgroundColor="{StaticResource AccentInk}" StrokeThickness="0">
+                                <Image Source="ic_fire_lime.png" WidthRequest="16" HeightRequest="16" />
+                            </Border>
+                            <Label Text="Pass denna vecka" TextColor="{StaticResource AccentInk}" FontSize="13" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <Label Grid.Row="1" Text="Din vecka" TextColor="{StaticResource AccentInk}" FontSize="17" FontFamily="OpenSansSemibold" />
+                        <Label Grid.Row="1" Grid.Column="1" Grid.RowSpan="2" Text="{Binding WeekText}" TextColor="{StaticResource AccentInk}" FontSize="36" FontFamily="OpenSansSemibold" VerticalOptions="End" />
+                        <ProgressBar Grid.Row="2" Progress="{Binding WeekProgress}" ProgressColor="{StaticResource AccentInk}" BackgroundColor="#33000000" Margin="0,8,16,0" />
+                    </Grid>
+                </Border>
+
+                <!-- Statistik -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Volym" Style="{StaticResource Muted}" />
+                                <Border Grid.Column="1" WidthRequest="30" HeightRequest="30" StrokeShape="RoundRectangle 15" BackgroundColor="{StaticResource Accent}" StrokeThickness="0">
+                                    <Image Source="ic_dumbbell.png" WidthRequest="16" HeightRequest="16" />
+                                </Border>
+                            </Grid>
+                            <Label Text="{Binding Volume}" Style="{StaticResource BigNumber}" FontSize="24" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Träningstid" Style="{StaticResource Muted}" />
+                                <Border Grid.Column="1" WidthRequest="30" HeightRequest="30" StrokeShape="RoundRectangle 15" BackgroundColor="{StaticResource Accent}" StrokeThickness="0">
+                                    <Image Source="ic_clock_ink.png" WidthRequest="16" HeightRequest="16" />
+                                </Border>
+                            </Grid>
+                            <Label Text="{Binding Minutes}" Style="{StaticResource BigNumber}" FontSize="24" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                <!-- Coach -->
+                <Label Text="Din coach" Style="{StaticResource H2}" Margin="0,8,0,0" />
+                <Border Style="{StaticResource Card}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 22" BackgroundColor="{StaticResource Surface3}" StrokeThickness="0">
+                            <Label Text="NE" TextColor="{StaticResource Accent}" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                            <Label Text="{Binding Data.CoachName, FallbackValue='Din coach', TargetNullValue='Din coach'}" FontSize="16" />
+                            <Label Text="{Binding Data.LatestCoachComment}" TextColor="{StaticResource Accent}" FontSize="12" MaxLines="2" LineBreakMode="TailTruncation"
+                                   IsVisible="{Binding HasCoachComment}" />
+                            <Label Text="Ingen ny feedback" Style="{StaticResource Dim}" IsVisible="{Binding HasCoachComment, Converter={StaticResource Not}}" />
+                        </VerticalStackLayout>
+                        <Border Grid.Column="2" WidthRequest="36" HeightRequest="36" StrokeShape="RoundRectangle 18" BackgroundColor="{StaticResource Accent}" StrokeThickness="0">
+                            <Image Source="ic_chat.png" WidthRequest="18" HeightRequest="18" />
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- Nästa pass -->
+                <Label Text="Nästa pass" Style="{StaticResource H2}" Margin="0,8,0,0" IsVisible="{Binding HasNext}" />
+                <Border Style="{StaticResource Card}" IsVisible="{Binding HasNext}" Padding="20">
+                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding OpenNextCommand}" /></Border.GestureRecognizers>
+                    <VerticalStackLayout Spacing="6">
+                        <Border Style="{StaticResource Pill}" HorizontalOptions="Start">
+                            <Label Text="{Binding NextDay}" Style="{StaticResource PillLabel}" />
+                        </Border>
+                        <Label Text="{Binding NextName}" FontSize="22" Margin="0,8,0,0" />
+                        <Label Text="{Binding NextFocus}" Style="{StaticResource Muted}" FontSize="14" />
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,12,0,0">
+                            <Border Style="{StaticResource PillAccent}" VerticalOptions="Center">
+                                <HorizontalStackLayout Spacing="6">
+                                    <Image Source="ic_clock_ink.png" WidthRequest="12" HeightRequest="12" />
+                                    <Label Text="{Binding NextMinutes}" Style="{StaticResource PillLabel}" TextColor="{StaticResource AccentInk}" />
+                                </HorizontalStackLayout>
+                            </Border>
+                            <Border Grid.Column="2" WidthRequest="48" HeightRequest="48" StrokeShape="RoundRectangle 24" BackgroundColor="{StaticResource Accent}" StrokeThickness="0">
+                                <Image Source="ic_play.png" WidthRequest="22" HeightRequest="22" />
+                            </Border>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Kommande -->
+                <Label Text="Kommande" Style="{StaticResource H2}" Margin="0,8,0,0" />
+                <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Upcoming}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="dto:ScheduleItemDto">
+                            <Border Style="{StaticResource Card}" Padding="16">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <VerticalStackLayout>
+                                        <Label Text="{Binding Name}" FontSize="16" />
+                                        <Label Text="{Binding Date, StringFormat='{0:dddd d MMM}'}" Style="{StaticResource Dim}" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="1" Text="{Binding EstimatedMinutes, StringFormat='{0} min'}" Style="{StaticResource AccentLink}" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                    <BindableLayout.EmptyView>
+                        <Label Text="Inga planerade pass." Style="{StaticResource Dim}" />
+                    </BindableLayout.EmptyView>
+                </VerticalStackLayout>
+
+                <!-- Rekord -->
+                <Label Text="Senaste rekord" Style="{StaticResource H2}" Margin="0,8,0,0" />
+                <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Records}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="dto:PersonalRecordDto">
+                            <Border Style="{StaticResource Card}" Padding="14">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <Border WidthRequest="36" HeightRequest="36" StrokeShape="RoundRectangle 18" BackgroundColor="{StaticResource Accent}" StrokeThickness="0">
+                                        <Image Source="ic_trophy.png" WidthRequest="18" HeightRequest="18" />
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                                        <Label Text="{Binding ExerciseName}" />
+                                        <Label Style="{StaticResource Dim}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="{Binding WeightKg, Converter={StaticResource Kg}}" />
+                                                    <Span Text=" kg × " />
+                                                    <Span Text="{Binding Reps}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="2" VerticalOptions="Center" TextColor="{StaticResource Accent}">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="{Binding Estimated1Rm, Converter={StaticResource Kg}}" FontSize="18" />
+                                                <Span Text=" kg 1RM" FontSize="11" />
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

@@ -1,0 +1,39 @@
+@inherits LayoutComponentBase
+
+<header class="site-header">
+    <div class="container row-between">
+        <Logo />
+        <nav class="site-nav">
+            <a href="/#om">Om mig</a>
+            <a href="/#tjanster">Tjänster</a>
+            <a href="/#appen">Appen</a>
+            <a href="/#omdomen">Omdömen</a>
+            <a href="/#kontakt">Kontakt</a>
+        </nav>
+        <AuthorizeView>
+            <Authorized>
+                <a class="btn btn-ghost btn-sm" href="@(context.User.IsInRole(Roles.Coach) ? "/coach" : "/klient")">Mitt konto</a>
+            </Authorized>
+            <NotAuthorized>
+                <a class="btn btn-ghost btn-sm" href="/logga-in">Logga in</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+</header>
+
+<main>
+    @Body
+</main>
+
+<footer class="site-footer">
+    <div class="container row-between">
+        <Logo />
+        <p class="dim small">© @DateTime.Now.Year @SiteContent.CompanyName · @SiteContent.Email</p>
+    </div>
+</footer>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Ett oväntat fel uppstod.
+    <a href="." class="reload">Ladda om</a>
+    <span class="dismiss">🗙</span>
+</div>

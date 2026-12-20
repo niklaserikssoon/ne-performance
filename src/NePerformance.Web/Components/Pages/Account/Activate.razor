@@ -1,0 +1,72 @@
+@page "/aktivera"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@inject InvitationService Invitations
+@inject SignInManager<AppUser> SignIn
+@inject NavigationManager Nav
+
+<PageTitle>Aktivera konto – @SiteContent.CompanyName</PageTitle>
+
+<div class="auth-wrap">
+    <div class="card auth-card">
+        @if (invite is null)
+        {
+            <h1>Ogiltig länk</h1>
+            <p class="muted">Inbjudan har redan använts eller gått ut. Be din coach skicka en ny inbjudan.</p>
+            <a class="btn btn-ghost mt-24" href="/logga-in">Till inloggningen</a>
+        }
+        else
+        {
+            <h1>Välkommen, @invite.FirstName!</h1>
+            <p class="muted">Välj ett lösenord för att aktivera ditt konto (<span class="accent">@invite.Email</span>).</p>
+
+            @foreach (var e in errors) { <div class="alert alert-error mt-16">@e</div> }
+
+            <EditForm Model="Input" FormName="activate" OnValidSubmit="ActivateAsync" class="mt-24">
+                <DataAnnotationsValidator />
+                <input type="hidden" name="Input.Token" value="@Input.Token" />
+                <div class="field">
+                    <label for="pw">Lösenord</label>
+                    <InputText id="pw" type="password" class="input" @bind-Value="Input.Password" autocomplete="new-password" />
+                    <ValidationMessage For="() => Input.Password" />
+                </div>
+                <div class="field">
+                    <label for="pw2">Upprepa lösenord</label>
+                    <InputText id="pw2" type="password" class="input" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" />
+                    <ValidationMessage For="() => Input.ConfirmPassword" />
+                </div>
+                <p class="dim small" style="margin-bottom:16px">Minst 8 tecken med stor och liten bokstav, siffra och specialtecken.</p>
+                <button class="btn btn-primary" style="width:100%" type="submit">Aktivera konto</button>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "token")] private string? QueryToken { get; set; }
+    [SupplyParameterFromForm] private ActivateInput Input { get; set; } = default!;
+    private Invitation? invite;
+    private List<string> errors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        Input.Token = string.IsNullOrEmpty(Input.Token) ? QueryToken ?? "" : Input.Token;
+        if (!string.IsNullOrEmpty(Input.Token)) invite = await Invitations.GetValidAsync(Input.Token);
+    }
+
+    private async Task ActivateAsync()
+    {
+        var (user, errs) = await Invitations.AcceptAsync(Input.Token, Input.Password);
+        if (user is null) { errors = errs.ToList(); return; }
+        await SignIn.SignInAsync(user, isPersistent: true);
+        Nav.NavigateTo(invite?.Role == Roles.Coach ? "/coach" : "/klient?valkommen=1", forceLoad: true);
+    }
+
+    public class ActivateInput
+    {
+        public string Token { get; set; } = "";
+        [Required(ErrorMessage = "Ange ett lösenord"), MinLength(8, ErrorMessage = "Minst 8 tecken")] public string Password { get; set; } = "";
+        [Compare(nameof(Password), ErrorMessage = "Lösenorden matchar inte")] public string ConfirmPassword { get; set; } = "";
+    }
+}

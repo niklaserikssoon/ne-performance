@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:NePerformance.Mobile.ViewModels"
+             x:Class="NePerformance.Mobile.Pages.LoginPage"
+             x:DataType="vm:LoginViewModel">
+
+    <Grid RowDefinitions="*,Auto">
+        <!-- Lime-glöd i bakgrunden -->
+        <BoxView Grid.RowSpan="2" VerticalOptions="Start" HeightRequest="420" Opacity="0.35">
+            <BoxView.Background>
+                <RadialGradientBrush Center="0.5,0" Radius="0.9">
+                    <GradientStop Color="#D7FF3F" Offset="0" />
+                    <GradientStop Color="Transparent" Offset="1" />
+                </RadialGradientBrush>
+            </BoxView.Background>
+        </BoxView>
+
+        <VerticalStackLayout Padding="28,90,28,0" Spacing="10">
+            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                <Border BackgroundColor="{StaticResource Accent}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="34" HeightRequest="34">
+                    <Label Text="NE" TextColor="{StaticResource AccentInk}" FontFamily="OpenSansSemibold" FontSize="13" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
+                <Label Text="PERFORMANCE" FontFamily="OpenSansSemibold" CharacterSpacing="2" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <Label Text="Välkommen" Style="{StaticResource Muted}" HorizontalOptions="Center" Margin="0,60,0,0" FontSize="16" />
+            <Label Text="Bli starkare varje vecka" Style="{StaticResource H1}" HorizontalTextAlignment="Center" />
+            <Label Text="Ditt program, din träningsdagbok och din coach – allt i en app." Style="{StaticResource Muted}" FontSize="15" HorizontalTextAlignment="Center" Margin="10,0,10,30" />
+
+            <Border Style="{StaticResource InputBox}">
+                <Entry Placeholder="Mejl" Keyboard="Email" Text="{Binding Email}" ReturnType="Next" />
+            </Border>
+            <Border Style="{StaticResource InputBox}">
+                <Entry Placeholder="Lösenord" IsPassword="True" Text="{Binding Password}" ReturnCommand="{Binding LoginCommand}" />
+            </Border>
+
+            <Label Text="{Binding Error}" TextColor="{StaticResource Bad}" FontSize="13" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" />
+
+            <Border Style="{StaticResource InputBox}" IsVisible="{Binding ShowServer}">
+                <Entry Placeholder="Server, t.ex. http://192.168.1.10:5225" Keyboard="Url" Text="{Binding ServerUrl}" FontSize="13" />
+            </Border>
+        </VerticalStackLayout>
+
+        <VerticalStackLayout Grid.Row="1" Padding="28,0,28,36" Spacing="14">
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+            <Button Text="Logga in" Command="{Binding LoginCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" />
+            <Label Text="Konton skapas via inbjudan från din coach." Style="{StaticResource Dim}" HorizontalOptions="Center" />
+            <Label Text="Serverinställningar" Style="{StaticResource Dim}" HorizontalOptions="Center" TextDecorations="Underline">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Command="{Binding ToggleServerCommand}" />
+                </Label.GestureRecognizers>
+            </Label>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

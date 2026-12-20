@@ -1,0 +1,163 @@
+@page "/coach/program/{ProgramId:int}"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject ProgramService Programs
+@inject ExerciseService Exercises
+@inject CoachService Coach
+
+<PageTitle>Programbyggare – Coachportal</PageTitle>
+
+@if (p is null)
+{
+    <p class="muted">@(loaded ? "Programmet hittades inte." : "Laddar…")</p>
+}
+else
+{
+    <a class="link row" style="gap:6px;margin-bottom:16px" href="@(p.ClientId is null ? "/coach/program" : $"/coach/klienter/{p.ClientId}")">
+        <Icon Name="back" Size="16" /> @(p.ClientId is null ? "Alla program" : p.Client?.FullName)
+    </a>
+
+    <div class="page-head">
+        <div class="grow" style="max-width:640px">
+            <input class="input" style="font-size:24px;font-weight:600;height:56px;background:transparent;border-color:transparent;padding:0" @bind="p.Name" @bind:after="SaveMetaAsync" />
+            <input class="input input-sm" style="background:transparent;border-color:transparent;padding:0;color:var(--text-2)" placeholder="Beskrivning…" @bind="p.Description" @bind:after="SaveMetaAsync" />
+        </div>
+        <div class="row">
+            @if (p.IsTemplate)
+            {
+                <span class="pill pill-soft">Mall</span>
+                <select class="input input-sm" style="width:200px" @bind="assignTo">
+                    <option value="">Tilldela till klient…</option>
+                    @foreach (var c in clients.Where(c => c.IsActive)) { <option value="@c.Id">@c.Name</option> }
+                </select>
+                <button class="btn btn-primary btn-sm" disabled="@string.IsNullOrEmpty(assignTo)" @onclick="AssignAsync">Tilldela</button>
+            }
+            else
+            {
+                <span class="pill pill-good">Individuellt program – @p.Client?.FullName</span>
+            }
+        </div>
+    </div>
+
+    <div class="stack">
+        @foreach (var w in p.Workouts)
+        {
+            <div class="card">
+                <div class="row" style="flex-wrap:wrap;margin-bottom:12px">
+                    <input class="input input-sm" style="width:200px;font-weight:500" @bind="w.Name" @bind:after="() => SaveWorkoutAsync(w)" />
+                    <input class="input input-sm" style="width:160px" placeholder="Fokus" @bind="w.Focus" @bind:after="() => SaveWorkoutAsync(w)" />
+                    <select class="input input-sm" style="width:130px" value="@(w.PlannedDay?.ToString() ?? "")" @onchange="e => SetDayAsync(w, e.Value?.ToString())">
+                        <option value="">Valfri dag</option>
+                        @foreach (var d in WeekOrder) { <option value="@d">@Day(d)</option> }
+                    </select>
+                    <div class="row" style="gap:6px"><input class="input input-sm" type="number" style="width:70px" @bind="w.EstimatedMinutes" @bind:after="() => SaveWorkoutAsync(w)" /><span class="dim small">min</span></div>
+                    <button class="btn btn-danger btn-xs" style="margin-left:auto" @onclick="() => RemoveWorkoutAsync(w.Id)">Ta bort pass</button>
+                </div>
+
+                <div class="exercise-line dim small" style="border:none">
+                    <span>Övning</span><span>Set</span><span>Reps</span><span>Vikt (kg)</span><span>Vila (s)</span><span></span>
+                </div>
+                @foreach (var e in w.Exercises)
+                {
+                    <div class="exercise-line">
+                        <span>@e.Exercise?.Name <span class="dim small">· @e.Exercise?.MuscleGroup</span></span>
+                        <input class="input input-sm" type="number" min="1" @bind="e.Sets" @bind:after="() => SaveExerciseAsync(e)" />
+                        <input class="input input-sm" @bind="e.Reps" @bind:after="() => SaveExerciseAsync(e)" />
+                        <input class="input input-sm" type="number" step="0.5" @bind="e.TargetWeightKg" @bind:after="() => SaveExerciseAsync(e)" />
+                        <input class="input input-sm" type="number" step="15" @bind="e.RestSeconds" @bind:after="() => SaveExerciseAsync(e)" />
+                        <button class="btn btn-dark btn-xs" title="Ta bort" style="padding:0;width:28px" @onclick="() => RemoveExerciseAsync(e.Id)"><Icon Name="x" Size="14" /></button>
+                    </div>
+                }
+
+                <div class="row mt-16">
+                    <select class="input input-sm" style="width:280px" @bind="addExercise[w.Id]">
+                        <option value="0">+ Lägg till övning…</option>
+                        @foreach (var g in exercises.GroupBy(x => x.MuscleGroup))
+                        {
+                            <optgroup label="@g.Key">
+                                @foreach (var x in g) { <option value="@x.Id">@x.Name</option> }
+                            </optgroup>
+                        }
+                    </select>
+                    <button class="btn btn-dark btn-sm" disabled="@(addExercise[w.Id] == 0)" @onclick="() => AddExerciseAsync(w.Id)">Lägg till</button>
+                </div>
+            </div>
+        }
+
+        <div class="card" style="border-style:dashed">
+            <div class="card-title"><h3>Nytt pass</h3></div>
+            <div class="row" style="flex-wrap:wrap">
+                <input class="input input-sm" style="width:220px" placeholder="Namn, t.ex. Överkropp A" @bind="newWorkout" />
+                <input class="input input-sm" style="width:180px" placeholder="Fokus" @bind="newFocus" />
+                <select class="input input-sm" style="width:140px" @bind="newDay">
+                    <option value="">Valfri dag</option>
+                    @foreach (var d in WeekOrder) { <option value="@d">@Day(d)</option> }
+                </select>
+                <button class="btn btn-primary btn-sm" disabled="@string.IsNullOrWhiteSpace(newWorkout)" @onclick="AddWorkoutAsync"><Icon Name="plus" Size="16" /> Lägg till pass</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int ProgramId { get; set; }
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+
+    private static readonly DayOfWeek[] WeekOrder =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
+
+    private TrainingProgram? p;
+    private bool loaded;
+    private List<Exercise> exercises = [];
+    private List<ClientRow> clients = [];
+    private Dictionary<int, int> addExercise = new();
+    private string newWorkout = "", newFocus = "", newDay = "", assignTo = "";
+
+    protected override async Task LoadAsync()
+    {
+        p = await Programs.GetProgramAsync(CoachId, ProgramId);
+        if (exercises.Count == 0) exercises = await Exercises.GetAllAsync();
+        if (clients.Count == 0) clients = await Coach.GetClientsAsync(CoachId);
+        foreach (var w in p?.Workouts ?? []) addExercise.TryAdd(w.Id, 0);
+        loaded = true;
+    }
+
+    private Task SaveMetaAsync() => Programs.UpdateAsync(CoachId, p!.Id, p.Name, p.Description);
+    private Task SaveWorkoutAsync(WorkoutTemplate w) => Programs.UpdateWorkoutAsync(CoachId, w);
+
+    private async Task SetDayAsync(WorkoutTemplate w, string? value)
+    {
+        w.PlannedDay = Enum.TryParse<DayOfWeek>(value, out var d) ? d : null;
+        await SaveWorkoutAsync(w);
+    }
+
+    private Task SaveExerciseAsync(WorkoutTemplateExercise e) =>
+        Programs.UpdateExerciseAsync(CoachId, e.Id, Math.Max(1, e.Sets), e.Reps, e.TargetWeightKg, Math.Max(0, e.RestSeconds), e.Notes);
+
+    private async Task AddWorkoutAsync()
+    {
+        DayOfWeek? day = Enum.TryParse<DayOfWeek>(newDay, out var d) ? d : null;
+        await Programs.AddWorkoutAsync(CoachId, ProgramId, newWorkout, newFocus, day, 60);
+        newWorkout = newFocus = newDay = "";
+        await LoadAsync();
+    }
+
+    private async Task RemoveWorkoutAsync(int id) { await Programs.RemoveWorkoutAsync(CoachId, id); await LoadAsync(); }
+
+    private async Task AddExerciseAsync(int workoutId)
+    {
+        await Programs.AddExerciseAsync(CoachId, workoutId, addExercise[workoutId], 3, "8-10", null, 90, null);
+        addExercise[workoutId] = 0;
+        await LoadAsync();
+    }
+
+    private async Task RemoveExerciseAsync(int id) { await Programs.RemoveExerciseAsync(CoachId, id); await LoadAsync(); }
+
+    private async Task AssignAsync()
+    {
+        var copy = await Programs.AssignTemplateAsync(CoachId, ProgramId, assignTo);
+        if (copy is not null) Nav.NavigateTo($"/coach/program/{copy.Id}");
+    }
+}

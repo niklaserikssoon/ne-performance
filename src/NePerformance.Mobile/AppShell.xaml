@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="NePerformance.Mobile.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:pages="clr-namespace:NePerformance.Mobile.Pages"
+    Title="NE Performance"
+    Shell.FlyoutBehavior="Disabled">
+
+    <ShellContent Route="login" Shell.NavBarIsVisible="False" Shell.TabBarIsVisible="False"
+                  ContentTemplate="{DataTemplate pages:LoginPage}" />
+
+    <TabBar Route="main">
+        <ShellContent Route="home" Title="Hem" Icon="tab_home.png" ContentTemplate="{DataTemplate pages:HomePage}" />
+        <ShellContent Route="workouts" Title="Pass" Icon="tab_workouts.png" ContentTemplate="{DataTemplate pages:WorkoutsPage}" />
+        <ShellContent Route="progress" Title="Progress" Icon="tab_progress.png" ContentTemplate="{DataTemplate pages:ProgressPage}" />
+        <ShellContent Route="schedule" Title="Schema" Icon="tab_schedule.png" ContentTemplate="{DataTemplate pages:SchedulePage}" />
+        <ShellContent Route="profile" Title="Profil" Icon="tab_profile.png" ContentTemplate="{DataTemplate pages:ProfilePage}" />
+    </TabBar>
+</Shell>

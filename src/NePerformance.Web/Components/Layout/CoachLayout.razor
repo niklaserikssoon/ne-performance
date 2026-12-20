@@ -1,0 +1,44 @@
+@inherits LayoutComponentBase
+
+<div class="portal">
+    <aside class="sidebar">
+        <Logo Href="/coach" />
+        <div class="sidebar-label">Coachportal</div>
+        <nav class="sidebar-nav">
+            <NavLink href="/coach" Match="NavLinkMatch.All"><Icon Name="home" /> Översikt</NavLink>
+            <NavLink href="/coach/klienter"><Icon Name="users" /> Klienter</NavLink>
+            <NavLink href="/coach/program"><Icon Name="list" /> Program</NavLink>
+            <NavLink href="/coach/ovningar"><Icon Name="dumbbell" /> Övningsbank</NavLink>
+            <NavLink href="/coach/inbjudningar"><Icon Name="mail" /> Inbjudningar</NavLink>
+            <NavLink href="/coach/forfragningar"><Icon Name="inbox" /> Förfrågningar</NavLink>
+        </nav>
+        <div class="sidebar-foot">
+            <AuthorizeView>
+                <div class="row">
+                    <div class="avatar">@Initials(context.User)</div>
+                    <div class="grow">
+                        <div class="truncate small">@context.User.Identity?.Name</div>
+                        <div class="dim small">Coach</div>
+                    </div>
+                </div>
+            </AuthorizeView>
+            <form method="post" action="/konto/logga-ut" class="mt-16">
+                <AntiforgeryToken />
+                <button class="btn btn-dark btn-sm" style="width:100%" type="submit"><Icon Name="logout" Size="16" /> Logga ut</button>
+            </form>
+        </div>
+    </aside>
+    <main class="portal-main">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Ett oväntat fel uppstod.
+    <a href="." class="reload">Ladda om</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private static string Initials(ClaimsPrincipal u) => (u.Identity?.Name ?? "?")[..1].ToUpperInvariant();
+}

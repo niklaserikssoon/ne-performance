@@ -1,0 +1,92 @@
+# Bygger NE Performance för iOS på en macOS-maskin hos GitHub och laddar upp till TestFlight.
+# Körs manuellt (Actions → "iOS → TestFlight" → Run workflow) eller vid tag v*.
+#
+# Kräver dessa repository secrets (Settings → Secrets and variables → Actions):
+#   IOS_DIST_P12_BASE64      Apple Distribution-certifikat (.p12), base64
+#   IOS_DIST_P12_PASSWORD    Lösenord för .p12-filen
+#   IOS_PROFILE_BASE64       App Store-provisioneringsprofil (.mobileprovision) för se.neperformance.app, base64
+#   ASC_KEY_ID               App Store Connect API-nyckelns Key ID
+#   ASC_ISSUER_ID            App Store Connect Issuer ID
+#   ASC_KEY_P8_BASE64        App Store Connect API-nyckel (.p8), base64
+name: iOS → TestFlight
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      PROJECT: src/NePerformance.Mobile/NePerformance.Mobile.csproj
+      DOTNET_NOLOGO: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Välj senaste Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Använder $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Installera MAUI iOS-workload
+        run: dotnet workload install maui-ios
+
+      - name: Importera signeringscertifikat och profil
+        env:
+          P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          KEYCHAIN=$RUNNER_TEMP/build.keychain-db
+          KEYCHAIN_PW=$(openssl rand -base64 24)
+          echo "$P12_BASE64" | base64 --decode > $RUNNER_TEMP/dist.p12
+          security create-keychain -p "$KEYCHAIN_PW" $KEYCHAIN
+          security set-keychain-settings -lut 21600 $KEYCHAIN
+          security unlock-keychain -p "$KEYCHAIN_PW" $KEYCHAIN
+          security import $RUNNER_TEMP/dist.p12 -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k $KEYCHAIN
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PW" $KEYCHAIN
+          security list-keychain -d user -s $KEYCHAIN $(security list-keychains -d user | tr -d '"')
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$PROFILE_BASE64" | base64 --decode > $RUNNER_TEMP/app.mobileprovision
+          UUID=$(security cms -D -i $RUNNER_TEMP/app.mobileprovision | plutil -extract UUID raw -)
+          NAME=$(security cms -D -i $RUNNER_TEMP/app.mobileprovision | plutil -extract Name raw -)
+          cp $RUNNER_TEMP/app.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          echo "PROFILE_NAME=$NAME" >> $GITHUB_ENV
+          rm $RUNNER_TEMP/dist.p12
+
+      - name: Bygg och signera .ipa
+        run: |
+          dotnet publish $PROJECT -f net10.0-ios -c Release \
+            -p:ArchiveOnBuild=true \
+            -p:RuntimeIdentifier=ios-arm64 \
+            -p:CodesignKey="Apple Distribution" \
+            -p:CodesignProvision="$PROFILE_NAME" \
+            -p:ApplicationVersion=${{ github.run_number }} \
+            -o $RUNNER_TEMP/ipa
+          ls -la $RUNNER_TEMP/ipa
+
+      - name: Ladda upp till TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$ASC_KEY_P8_BASE64" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          IPA=$(ls $RUNNER_TEMP/ipa/*.ipa | head -1)
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Städa nycklar
+        if: always()
+        run: |
+          security delete-keychain $RUNNER_TEMP/build.keychain-db || true
+          rm -rf ~/.appstoreconnect ~/Library/MobileDevice/Provisioning\ Profiles/*.mobileprovision || true
