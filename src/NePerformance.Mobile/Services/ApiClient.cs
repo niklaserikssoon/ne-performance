@@ -96,8 +96,9 @@ public class ApiClient
         SendAsync<SetLogDto>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/sets", req);
     public Task DeleteSetAsync(int sessionId, int setId) =>
         SendAsync<object>(HttpMethod.Delete, $"/api/client/sessions/{sessionId}/sets/{setId}");
-    public Task AddExerciseAsync(int sessionId, int exerciseId) =>
-        SendAsync<object>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/exercises", new AddExerciseToSessionRequest(exerciseId));
+    /// <summary>Befintlig övning (exerciseId) eller nytt namn – nya namn sparas i övningsbanken av servern.</summary>
+    public Task AddExerciseAsync(int sessionId, int? exerciseId, string? name = null) =>
+        SendAsync<object>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/exercises", new AddExerciseToSessionRequest(exerciseId, name));
     public Task<SessionDto?> CompleteSessionAsync(int sessionId, string? notes) =>
         SendAsync<SessionDto>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/complete", new CompleteSessionRequest(notes));
     public Task ShareSessionAsync(int sessionId, bool shared) =>

@@ -207,12 +207,28 @@ public partial class SessionViewModel(ApiClient api) : BaseViewModel, IQueryAttr
         List<ExerciseDto>? bank = null;
         await RunAsync(async () => bank = await api.GetExercisesAsync());
         if (bank is null) return;
-        var choice = await Shell.Current.DisplayActionSheetAsync("Lägg till övning", "Avbryt", null, bank.Select(b => b.Name).ToArray());
-        var ex = bank.FirstOrDefault(b => b.Name == choice);
-        if (ex is null) return;
+        const string newOption = "✏️  Ny övning…";
+        var choice = await Shell.Current.DisplayActionSheetAsync("Lägg till övning", "Avbryt", null,
+            [newOption, .. bank.Select(b => b.Name)]);
+        if (choice is null || choice == "Avbryt") return;
+
+        int? exerciseId = null;
+        string? name = null;
+        if (choice == newOption)
+        {
+            // Finns namnet redan i övningsbanken återanvänds det, annars sparas det som ny övning.
+            name = await Shell.Current.DisplayPromptAsync("Ny övning", "Vad heter övningen?", "Lägg till", "Avbryt", "t.ex. Face pulls", 150);
+            if (string.IsNullOrWhiteSpace(name)) return;
+        }
+        else
+        {
+            exerciseId = bank.FirstOrDefault(b => b.Name == choice)?.Id;
+            if (exerciseId is null) return;
+        }
+
         await RunAsync(async () =>
         {
-            await api.AddExerciseAsync(Session.Id, ex.Id);
+            await api.AddExerciseAsync(Session.Id, exerciseId, name);
             Bind(await api.GetSessionAsync(Session.Id));
         });
     }

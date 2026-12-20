@@ -4,7 +4,7 @@ using NePerformance.Shared;
 namespace NePerformance.Core.Services;
 
 /// <summary>Allt som klienten gör: se sitt program, logga pass, se schema och rekord.</summary>
-public class ClientTrainingService(AppDbContext db)
+public class ClientTrainingService(AppDbContext db, ExerciseService exerciseBank)
 {
     public async Task<TrainingProgram?> GetActiveProgramAsync(string clientId) =>
         await db.Programs
@@ -168,13 +168,24 @@ public class ClientTrainingService(AppDbContext db)
         return true;
     }
 
-    public async Task<bool> AddExerciseAsync(string clientId, int sessionId, int exerciseId)
+    /// <summary>
+    /// Lägger till en övning i passet – antingen en befintlig (id) eller via namn.
+    /// Ett namn som inte finns i övningsbanken sparas där automatiskt.
+    /// </summary>
+    public async Task<bool> AddExerciseAsync(string clientId, int sessionId, int? exerciseId, string? name)
     {
         var session = await db.WorkoutSessions.Include(s => s.ExtraExercises)
             .FirstOrDefaultAsync(s => s.Id == sessionId && s.ClientId == clientId);
-        if (session is null || !await db.Exercises.AnyAsync(e => e.Id == exerciseId)) return false;
+        if (session is null) return false;
+
+        if (exerciseId is null)
+        {
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Ange en övning.");
+            exerciseId = (await exerciseBank.GetOrCreateAsync(name, clientId)).Id;
+        }
+        else if (!await db.Exercises.AnyAsync(e => e.Id == exerciseId)) return false;
         if (session.ExtraExercises.All(e => e.ExerciseId != exerciseId))
-            session.ExtraExercises.Add(new SessionExtraExercise { ExerciseId = exerciseId, Order = session.ExtraExercises.Count });
+            session.ExtraExercises.Add(new SessionExtraExercise { ExerciseId = exerciseId.Value, Order = session.ExtraExercises.Count });
         await db.SaveChangesAsync();
         return true;
     }

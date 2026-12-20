@@ -39,7 +39,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(x => x.Email).HasMaxLength(256);
         });
 
-        b.Entity<Exercise>(e => e.Property(x => x.Name).HasMaxLength(150));
+        // Unikt namn = en gemensam övningsbank utan dubbletter (SQL Servers standardsortering är skiftlägesokänslig).
+        b.Entity<Exercise>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
 
         b.Entity<TrainingProgram>(e =>
         {
