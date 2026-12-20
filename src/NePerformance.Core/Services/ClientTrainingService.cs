@@ -250,7 +250,7 @@ public class ClientTrainingService(AppDbContext db, ExerciseService exerciseBank
         return ScheduleBuilder.Build(program, sessions, from, to, DateOnly.FromDateTime(DateTime.Today));
     }
 
-    public async Task<ClientDashboardDto> GetDashboardAsync(AppUser user)
+    public async Task<ClientDashboardDto> GetDashboardAsync(AppUser user, string role = Roles.Client)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var weekStart = ScheduleBuilder.StartOfWeek(today);
@@ -275,7 +275,7 @@ public class ClientTrainingService(AppDbContext db, ExerciseService exerciseBank
         var records = await GetPersonalRecordsAsync(user.Id);
 
         return new ClientDashboardDto(
-            new UserDto(user.Id, user.FirstName, user.LastName, user.Email ?? "", Roles.Client),
+            new UserDto(user.Id, user.FirstName, user.LastName, user.Email ?? "", role),
             program?.Coach?.FullName,
             program?.Name,
             weekSessions.Count,

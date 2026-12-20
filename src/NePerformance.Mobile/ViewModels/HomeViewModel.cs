@@ -35,6 +35,13 @@ public partial class HomeViewModel(ApiClient api) : BaseViewModel
             return first.Date == today ? "Idag" : first.Date == today.AddDays(1) ? "Imorgon" : first.Date.ToString("dddd", Sv);
         }
     }
+    /// <summary>Coachen använder appen för sin egen träning – klienthantering sker på webben.</summary>
+    public bool IsCoach => Data?.User.Role == Roles.Coach;
+    public bool IsClient => Data is not null && !IsCoach;
+
+    [RelayCommand]
+    private Task OpenCoachPortalAsync() => CoachPortal.OpenAsync();
+
     public bool HasCoachComment => !string.IsNullOrEmpty(Data?.LatestCoachComment);
     public IEnumerable<ScheduleItemDto> Upcoming => Data?.Upcoming.Skip(1).Take(3) ?? [];
     public IEnumerable<PersonalRecordDto> Records => Data?.RecentRecords ?? [];

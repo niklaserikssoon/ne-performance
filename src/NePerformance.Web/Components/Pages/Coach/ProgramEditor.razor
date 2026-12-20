@@ -30,6 +30,7 @@ else
                 <span class="pill pill-soft">Mall</span>
                 <select class="input input-sm" style="width:200px" @bind="assignTo">
                     <option value="">Tilldela till klient…</option>
+                    <option value="@CoachId">Mig själv (min träning i appen)</option>
                     @foreach (var c in clients.Where(c => c.IsActive)) { <option value="@c.Id">@c.Name</option> }
                 </select>
                 <button class="btn btn-primary btn-sm" disabled="@string.IsNullOrEmpty(assignTo)" @onclick="AssignAsync">Tilldela</button>

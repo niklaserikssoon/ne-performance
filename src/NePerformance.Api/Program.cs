@@ -39,7 +39,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Client", p => p.RequireRole(Roles.Client))
+    // Träningsdelen av appen: klienter, och coachen själv för sin egen träning (samma konto som på webben).
+    .AddPolicy("Training", p => p.RequireRole(Roles.Client, Roles.Coach))
     .AddPolicy("Coach", p => p.RequireRole(Roles.Coach));
 builder.Services.AddOpenApi();
 
@@ -80,7 +81,7 @@ auth.MapPost("/accept-invite", async (AcceptInviteRequest req, InvitationService
 });
 
 // ---------------- Klient ----------------
-var client = app.MapGroup("/api/client").RequireAuthorization("Client")
+var client = app.MapGroup("/api/client").RequireAuthorization("Training")
     .AddEndpointFilter(async (ctx, next) =>
     {
         // Inaktiverade klientkonton spärras direkt, även om token fortfarande är giltig.
@@ -94,7 +95,7 @@ var client = app.MapGroup("/api/client").RequireAuthorization("Client")
 static string Uid(HttpContext http) => http.User.Identity!.Name!;
 
 client.MapGet("/dashboard", (HttpContext http, ClientTrainingService svc) =>
-    svc.GetDashboardAsync((AppUser)http.Items["user"]!));
+    svc.GetDashboardAsync((AppUser)http.Items["user"]!, http.User.IsInRole(Roles.Coach) ? Roles.Coach : Roles.Client));
 
 client.MapGet("/program", async (HttpContext http, ClientTrainingService svc) =>
     await svc.GetProgramAsync(Uid(http)) is { } p ? Results.Ok(p) : Results.NoContent());

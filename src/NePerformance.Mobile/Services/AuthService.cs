@@ -31,8 +31,6 @@ public class AuthService(ApiClient api)
     public async Task LoginAsync(string email, string password)
     {
         var auth = await api.LoginAsync(email.Trim(), password) ?? throw new ApiException("Inloggningen misslyckades.");
-        if (auth.User.Role != Roles.Client)
-            throw new ApiException("Appen är för klienter. Som coach använder du coachportalen på webben.");
         api.SetToken(auth.Token);
         User = auth.User;
         await SecureStorage.Default.SetAsync(Key, JsonSerializer.Serialize(auth, AppJsonContext.Default.AuthResponse));

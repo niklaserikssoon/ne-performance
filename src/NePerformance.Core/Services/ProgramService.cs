@@ -96,7 +96,8 @@ public class ProgramService(AppDbContext db)
     public async Task<TrainingProgram?> AssignTemplateAsync(string coachId, int templateId, string clientId)
     {
         var t = await GetProgramAsync(coachId, templateId);
-        if (t is null || !await db.Users.AnyAsync(u => u.Id == clientId && u.CoachId == coachId)) return null;
+        // Coachen kan även lägga programmet på sig själv och följa det i appen.
+        if (t is null || (clientId != coachId && !await db.Users.AnyAsync(u => u.Id == clientId && u.CoachId == coachId))) return null;
 
         await DeactivateOtherAsync(clientId);
         var copy = new TrainingProgram

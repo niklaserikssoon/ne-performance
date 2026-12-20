@@ -85,8 +85,22 @@
                 </Grid>
 
                 <!-- Coach -->
-                <Label Text="Din coach" Style="{StaticResource H2}" Margin="0,8,0,0" />
-                <Border Style="{StaticResource Card}">
+                <!-- Coach: genväg till coachportalen på webben -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding IsCoach}" Margin="0,8,0,0">
+                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding OpenCoachPortalCommand}" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout VerticalOptions="Center">
+                            <Label Text="Coachportalen" FontSize="16" />
+                            <Label Text="Klienter, program och admin sköts på webben" Style="{StaticResource Dim}" />
+                        </VerticalStackLayout>
+                        <Border Grid.Column="1" WidthRequest="36" HeightRequest="36" StrokeShape="RoundRectangle 18" BackgroundColor="{StaticResource Accent}" StrokeThickness="0">
+                            <Image Source="ic_play.png" WidthRequest="16" HeightRequest="16" />
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Label Text="Din coach" Style="{StaticResource H2}" Margin="0,8,0,0" IsVisible="{Binding IsClient}" />
+                <Border Style="{StaticResource Card}" IsVisible="{Binding IsClient}">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                         <Border WidthRequest="44" HeightRequest="44" StrokeShape="RoundRectangle 22" BackgroundColor="{StaticResource Surface3}" StrokeThickness="0">
                             <Label Text="NE" TextColor="{StaticResource Accent}" FontFamily="OpenSansSemibold" HorizontalOptions="Center" VerticalOptions="Center" />

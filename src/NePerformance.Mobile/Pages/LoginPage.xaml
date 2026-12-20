@@ -60,7 +60,7 @@
         <VerticalStackLayout Grid.Row="1" Padding="28,0,28,36" Spacing="14">
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
             <Button Text="Logga in" Command="{Binding LoginCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" />
-            <Label Text="Konton skapas via inbjudan från din coach." Style="{StaticResource Dim}" HorizontalOptions="Center" />
+            <Label Text="Klienter får konto via inbjudan från sin coach. Som coach loggar du in med samma konto som på webben." Style="{StaticResource Dim}" HorizontalTextAlignment="Center" />
             <Label Text="Serverinställningar" Style="{StaticResource Dim}" HorizontalOptions="Center" TextDecorations="Underline">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding ToggleServerCommand}" />
