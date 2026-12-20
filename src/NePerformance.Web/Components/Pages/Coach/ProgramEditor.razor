@@ -72,19 +72,23 @@ else
                 }
 
                 <div class="row mt-16">
-                    <select class="input input-sm" style="width:280px" @bind="addExercise[w.Id]">
-                        <option value="0">+ Lägg till övning…</option>
-                        @foreach (var g in exercises.GroupBy(x => x.MuscleGroup))
-                        {
-                            <optgroup label="@g.Key">
-                                @foreach (var x in g) { <option value="@x.Id">@x.Name</option> }
-                            </optgroup>
-                        }
-                    </select>
-                    <button class="btn btn-dark btn-sm" disabled="@(addExercise[w.Id] == 0)" @onclick="() => AddExerciseAsync(w.Id)">Lägg till</button>
+                    <input class="input input-sm" style="width:280px" list="exercise-bank" placeholder="+ Skriv eller välj övning…"
+                           @bind="addExercise[w.Id]" @bind:event="oninput"
+                           @onkeydown='e => e.Key == "Enter" ? AddExerciseAsync(w.Id) : Task.CompletedTask' />
+                    <button class="btn btn-dark btn-sm" disabled="@string.IsNullOrWhiteSpace(addExercise[w.Id])" @onclick="() => AddExerciseAsync(w.Id)">Lägg till</button>
+                    @if (IsNewExercise(addExercise[w.Id]))
+                    {
+                        <span class="pill pill-soft">Ny – sparas i övningsbanken</span>
+                    }
                 </div>
             </div>
         }
+
+        <datalist id="exercise-bank">
+            @foreach (var x in exercises) { <option value="@x.Name">@x.MuscleGroup</option> }
+        </datalist>
+
+        @if (error is not null) { <div class="alert alert-error">@error</div> }
 
         <div class="card" style="border-style:dashed">
             <div class="card-title"><h3>Nytt pass</h3></div>
@@ -112,15 +116,16 @@ else
     private bool loaded;
     private List<Exercise> exercises = [];
     private List<ClientRow> clients = [];
-    private Dictionary<int, int> addExercise = new();
+    private Dictionary<int, string> addExercise = new();
     private string newWorkout = "", newFocus = "", newDay = "", assignTo = "";
+    private string? error;
 
     protected override async Task LoadAsync()
     {
         p = await Programs.GetProgramAsync(CoachId, ProgramId);
-        if (exercises.Count == 0) exercises = await Exercises.GetAllAsync();
+        exercises = await Exercises.GetAllAsync();
         if (clients.Count == 0) clients = await Coach.GetClientsAsync(CoachId);
-        foreach (var w in p?.Workouts ?? []) addExercise.TryAdd(w.Id, 0);
+        foreach (var w in p?.Workouts ?? []) addExercise.TryAdd(w.Id, "");
         loaded = true;
     }
 
@@ -146,11 +151,25 @@ else
 
     private async Task RemoveWorkoutAsync(int id) { await Programs.RemoveWorkoutAsync(CoachId, id); await LoadAsync(); }
 
+    private bool IsNewExercise(string? name)
+    {
+        var n = ExerciseService.NormalizeName(name ?? "");
+        return n.Length > 0 && !exercises.Any(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Finns namnet i övningsbanken används den övningen – annars skapas den och sparas.</summary>
     private async Task AddExerciseAsync(int workoutId)
     {
-        await Programs.AddExerciseAsync(CoachId, workoutId, addExercise[workoutId], 3, "8-10", null, 90, null);
-        addExercise[workoutId] = 0;
-        await LoadAsync();
+        error = null;
+        if (string.IsNullOrWhiteSpace(addExercise[workoutId])) return;
+        try
+        {
+            var exercise = await Exercises.GetOrCreateAsync(addExercise[workoutId], CoachId);
+            await Programs.AddExerciseAsync(CoachId, workoutId, exercise.Id, 3, "8-10", null, 90, null);
+            addExercise[workoutId] = "";
+            await LoadAsync();
+        }
+        catch (ArgumentException ex) { error = ex.Message; }
     }
 
     private async Task RemoveExerciseAsync(int id) { await Programs.RemoveExerciseAsync(CoachId, id); await LoadAsync(); }

@@ -132,8 +132,58 @@ public class ExerciseService(AppDbContext db)
 
     public Task<Exercise?> GetAsync(int id) => db.Exercises.FirstOrDefaultAsync(e => e.Id == id);
 
-    public async Task SaveAsync(Exercise e, string coachId)
+    public const string DefaultMuscleGroup = "Övrigt";
+
+    /// <summary>Trimmar och slår ihop mellanslag: "  bänk   press " → "bänk press".</summary>
+    public static string NormalizeName(string name) =>
+        string.Join(' ', (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+    /// <summary>Övningen med samma namn (skiftlägesokänsligt), eller null.</summary>
+    public Task<Exercise?> FindByNameAsync(string name)
     {
+        var n = NormalizeName(name).ToLower();
+        return db.Exercises.FirstOrDefaultAsync(e => e.Name.ToLower() == n);
+    }
+
+    /// <summary>
+    /// Övningsbanken fylls på automatiskt: finns ett namn redan används den övningen,
+    /// annars skapas den och sparas så att den finns till nästa gång.
+    /// Används när coach bygger program och när klient lägger till övningar i egna pass.
+    /// </summary>
+    public async Task<Exercise> GetOrCreateAsync(string name, string createdById)
+    {
+        var normalized = NormalizeName(name);
+        if (normalized.Length == 0) throw new ArgumentException("Övningen måste ha ett namn.");
+        if (normalized.Length > 150) throw new ArgumentException("Övningsnamnet är för långt (max 150 tecken).");
+
+        if (await FindByNameAsync(normalized) is { } existing) return existing;
+
+        var created = new Exercise { Name = normalized, MuscleGroup = DefaultMuscleGroup, CreatedById = createdById };
+        db.Exercises.Add(created);
+        try
+        {
+            await db.SaveChangesAsync();
+            return created;
+        }
+        catch (DbUpdateException)
+        {
+            // Någon annan skapade samma övning samtidigt (unikt index) – använd den.
+            db.Entry(created).State = EntityState.Detached;
+            return await FindByNameAsync(normalized) ?? throw new InvalidOperationException("Kunde inte spara övningen.");
+        }
+    }
+
+    /// <summary>Sparar från övningsbanken i coachportalen. Returnerar felmeddelande om namnet redan finns.</summary>
+    public async Task<string?> SaveAsync(Exercise e, string coachId)
+    {
+        e.Name = NormalizeName(e.Name);
+        if (e.Name.Length == 0) return "Övningen måste ha ett namn.";
+        if (string.IsNullOrWhiteSpace(e.MuscleGroup)) e.MuscleGroup = DefaultMuscleGroup;
+
+        var lower = e.Name.ToLower();
+        if (await db.Exercises.AnyAsync(x => x.Id != e.Id && x.Name.ToLower() == lower))
+            return $"Det finns redan en övning som heter \"{e.Name}\".";
+
         if (e.Id == 0)
         {
             e.CreatedById = coachId;
@@ -141,9 +191,14 @@ public class ExerciseService(AppDbContext db)
         }
         else
         {
-            db.Exercises.Update(e);
+            // e är en fristående kopia från formuläret – kopiera in värdena i den spårade entiteten.
+            var tracked = await db.Exercises.FindAsync(e.Id);
+            if (tracked is null) return "Övningen finns inte längre.";
+            e.CreatedById = tracked.CreatedById;
+            db.Entry(tracked).CurrentValues.SetValues(e);
         }
         await db.SaveChangesAsync();
+        return null;
     }
 }
 

@@ -1,13 +1,14 @@
+@inject SiteContentService Content
 @inherits LayoutComponentBase
 
 <header class="site-header">
     <div class="container row-between">
         <Logo />
         <nav class="site-nav">
-            <a href="/#om">Om mig</a>
+            <a href="/om-mig">Om mig</a>
             <a href="/#tjanster">Tjänster</a>
             <a href="/#appen">Appen</a>
-            <a href="/#omdomen">Omdömen</a>
+            @if (hasTestimonials) { <a href="/#omdomen">Omdömen</a> }
             <a href="/#kontakt">Kontakt</a>
         </nav>
         <AuthorizeView>
@@ -28,7 +29,7 @@
 <footer class="site-footer">
     <div class="container row-between">
         <Logo />
-        <p class="dim small">© @DateTime.Now.Year @SiteContent.CompanyName · @SiteContent.Email</p>
+        <p class="dim small">© @DateTime.Now.Year @SiteContent.CompanyName · @email</p>
     </div>
 </footer>
 
@@ -37,3 +38,14 @@
     <a href="." class="reload">Ladda om</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private bool hasTestimonials;
+    private string email = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        email = (await Content.GetSettingsAsync()).ContactEmail;
+        hasTestimonials = (await Content.GetTestimonialsAsync(publishedOnly: true)).Count > 0;
+    }
+}

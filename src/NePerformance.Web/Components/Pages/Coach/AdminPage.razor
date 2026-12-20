@@ -1,0 +1,467 @@
+@page "/coach/admin"
+@page "/coach/admin/{Section}"
+@attribute [Authorize(Roles = Roles.Coach)]
+@layout CoachLayout
+@rendermode InteractiveServer
+@inherits CoachPageBase
+@inject SiteContentService Content
+
+<PageTitle>Admin – Coachportal</PageTitle>
+
+<div class="page-head">
+    <div><h1>Admin</h1><p>Styr innehållet på hemsidan och vad dina klienter ser i appen.</p></div>
+    <a class="btn btn-ghost btn-sm" href="/" target="_blank"><Icon Name="eye" Size="16" /> Visa hemsidan</a>
+</div>
+
+<div class="tabs">
+    @foreach (var (key, label) in Sections)
+    {
+        <a class="tab @(Current == key ? "active" : "")" href="/coach/admin/@key" style="display:inline-flex;align-items:center;text-decoration:none">@label</a>
+    }
+</div>
+
+@if (message is not null) { <div class="alert alert-ok">@message</div> }
+@if (error is not null) { <div class="alert alert-error">@error</div> }
+
+@switch (Current)
+{
+    case "hemsida":
+        <div class="grid grid-2" style="align-items:start">
+            <div class="card">
+                <div class="card-title"><h3>Startsidan</h3></div>
+                <div class="field"><label>Liten rubrik ovanför</label><input class="input" @bind="settings.HeroEyebrow" /></div>
+                <div class="form-row">
+                    <div class="field"><label>Rubrik</label><input class="input" @bind="settings.HeroTitle" /></div>
+                    <div class="field"><label>Rubrik, i lime</label><input class="input" @bind="settings.HeroTitleAccent" /></div>
+                </div>
+                <div class="field"><label>Ingress</label><textarea class="input" rows="3" @bind="settings.HeroText"></textarea></div>
+
+                <div class="card-title mt-24"><h3>Om mig</h3></div>
+                <div class="field"><label>Rubrik</label><input class="input" @bind="settings.AboutTitle" /></div>
+                <div class="field"><label>Presentation</label><textarea class="input" rows="6" @bind="settings.AboutText"></textarea></div>
+                <div class="field"><label>Etiketter (en per rad)</label><textarea class="input" rows="3" @bind="settings.AboutFacts"></textarea></div>
+                <div class="field"><label>Bild-URL (porträtt)</label><input class="input" placeholder="https://…" @bind="settings.AboutImageUrl" /></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><h3>Kontakt</h3></div>
+                <div class="field"><label>Mejl</label><input class="input" type="email" @bind="settings.ContactEmail" /></div>
+                <div class="field"><label>Telefon (valfritt)</label><input class="input" @bind="settings.Phone" /></div>
+                <div class="field"><label>Ort</label><input class="input" @bind="settings.Location" /></div>
+                <div class="field"><label>Instagram-länk (valfritt)</label><input class="input" placeholder="https://instagram.com/…" @bind="settings.InstagramUrl" /></div>
+
+                <div class="card-title mt-24"><h3>Status</h3></div>
+                <label class="row" style="cursor:pointer">
+                    <input type="checkbox" @bind="settings.AcceptingClients" />
+                    <span>Tar emot nya klienter</span>
+                </label>
+                <p class="dim small mt-8">Av: hemsidan visar att det är fullt, men intresseanmälningar tas fortfarande emot.</p>
+
+                <button class="btn btn-primary mt-24" style="width:100%" @onclick="SaveSettingsAsync">Spara hemsidan</button>
+                <p class="dim small mt-8">Senast sparad @settings.UpdatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm")</p>
+            </div>
+        </div>
+        break;
+
+    case "licenser":
+        <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start">
+            <div class="card">
+                <div class="card-title">
+                    <h3>Licenser & utbildning</h3>
+                    <button class="btn btn-primary btn-sm" @onclick="NewCredential"><Icon Name="plus" Size="16" /> Lägg till</button>
+                </div>
+                <p class="muted small" style="margin-bottom:12px">Visas på sidan <a href="/om-mig" target="_blank">Om mig</a> och som etiketter under presentationen på startsidan.</p>
+                @if (credentials.Count == 0) { <div class="empty">Inget tillagt än – t.ex. din PT-licens.</div> }
+                @foreach (var c in credentials)
+                {
+                    <div class="activity">
+                        <div class="stack" style="gap:2px">
+                            <button class="btn btn-dark btn-xs" title="Flytta upp" @onclick="() => MoveCredentialAsync(c.Id, -1)"><Icon Name="up" Size="14" /></button>
+                            <button class="btn btn-dark btn-xs" title="Flytta ner" @onclick="() => MoveCredentialAsync(c.Id, 1)"><Icon Name="down" Size="14" /></button>
+                        </div>
+                        <div class="icon-circle" style="width:36px;height:36px"><Icon Name="trophy" Size="18" /></div>
+                        <div class="grow" style="cursor:pointer" @onclick="() => EditCredential(c)">
+                            <div>@c.Title</div>
+                            <div class="dim small">@c.Issuer@(c.Year is { } y ? $" · {y}" : "")</div>
+                        </div>
+                        <button class="btn btn-ghost btn-xs" @onclick="() => EditCredential(c)">Redigera</button>
+                    </div>
+                }
+            </div>
+
+            @if (credential is not null)
+            {
+                <div class="card" style="position:sticky;top:24px">
+                    <div class="card-title"><h3>@(credential.Id == 0 ? "Ny licens/utbildning" : "Redigera")</h3>
+                        <button class="btn btn-dark btn-xs" @onclick="() => credential = null"><Icon Name="x" Size="14" /></button></div>
+                    <div class="field"><label>Namn</label><input class="input" placeholder="t.ex. PT-licens" @bind="credential.Title" /></div>
+                    <div class="form-row">
+                        <div class="field"><label>Utfärdare</label><input class="input" placeholder="t.ex. Active Sweden" @bind="credential.Issuer" /></div>
+                        <div class="field"><label>År (valfritt)</label><input class="input" type="number" min="1950" max="2100" @bind="credential.Year" /></div>
+                    </div>
+                    <div class="field"><label>Kort beskrivning (valfritt)</label><textarea class="input" rows="3" @bind="credential.Description"></textarea></div>
+                    <div class="field"><label>Länk till intyg eller utfärdare (valfritt)</label><input class="input" placeholder="https://…" @bind="credential.Url" /></div>
+                    <button class="btn btn-primary mt-8" style="width:100%" disabled="@string.IsNullOrWhiteSpace(credential.Title)" @onclick="SaveCredentialAsync">Spara</button>
+                    @if (credential.Id != 0)
+                    {
+                        @if (confirmDelete == $"c{credential.Id}")
+                        {
+                            <div class="row mt-8">
+                                <span class="small grow">Ta bort "@credential.Title" för gott?</span>
+                                <button class="btn btn-dark btn-xs" @onclick="() => confirmDelete = null">Avbryt</button>
+                                <button class="btn btn-ghost btn-xs" style="color:var(--bad)" @onclick="DeleteCredentialAsync">Ta bort</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button class="btn btn-dark btn-sm mt-8" style="width:100%" @onclick='() => confirmDelete = $"c{credential.Id}"'>Ta bort…</button>
+                        }
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card empty">Lägg till licenser, certifieringar och utbildningar.</div>
+            }
+        </div>
+        break;
+
+    case "priser":
+        <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start">
+            <div class="card">
+                <div class="card-title">
+                    <h3>Tjänster & priser</h3>
+                    <button class="btn btn-primary btn-sm" @onclick="NewPackage"><Icon Name="plus" Size="16" /> Nytt paket</button>
+                </div>
+                @if (packages.Count == 0) { <div class="empty">Inga paket ännu.</div> }
+                @foreach (var p in packages)
+                {
+                    <div class="activity">
+                        <div class="stack" style="gap:2px">
+                            <button class="btn btn-dark btn-xs" title="Flytta upp" @onclick="() => MovePackageAsync(p.Id, -1)"><Icon Name="up" Size="14" /></button>
+                            <button class="btn btn-dark btn-xs" title="Flytta ner" @onclick="() => MovePackageAsync(p.Id, 1)"><Icon Name="down" Size="14" /></button>
+                        </div>
+                        <div class="grow" style="cursor:pointer" @onclick="() => EditPackage(p)">
+                            <div>@p.Name @if (p.IsFeatured) { <span class="pill pill-accent" style="margin-left:6px">Populärast</span> }</div>
+                            <div class="dim small">@p.PriceText @p.Period · @p.FeatureList.Length punkter</div>
+                        </div>
+                        @if (!p.IsVisible) { <span class="pill pill-muted">Dold</span> }
+                        <button class="btn btn-ghost btn-xs" @onclick="() => EditPackage(p)">Redigera</button>
+                    </div>
+                }
+                <p class="dim small mt-16">Ordningen här är ordningen på hemsidan och i appen.</p>
+            </div>
+
+            @if (package is not null)
+            {
+                <div class="card" style="position:sticky;top:24px">
+                    <div class="card-title"><h3>@(package.Id == 0 ? "Nytt paket" : "Redigera paket")</h3>
+                        <button class="btn btn-dark btn-xs" @onclick="() => package = null"><Icon Name="x" Size="14" /></button></div>
+                    <div class="field"><label>Namn</label><input class="input" @bind="package.Name" /></div>
+                    <div class="form-row">
+                        <div class="field"><label>Pris (kr)</label><input class="input" type="number" min="0" step="1" @bind="package.Price" /></div>
+                        <div class="field"><label>Period</label><input class="input" list="periods" placeholder="/mån" @bind="package.Period" /></div>
+                    </div>
+                    <datalist id="periods"><option value="/mån" /><option value="/pass" /><option value="/vecka" /><option value="engångs" /></datalist>
+                    <div class="field"><label>Beskrivning</label><textarea class="input" rows="2" @bind="package.Description"></textarea></div>
+                    <div class="field"><label>Det här ingår (en per rad)</label><textarea class="input" rows="5" @bind="package.Features"></textarea></div>
+                    <label class="row" style="cursor:pointer"><input type="checkbox" @bind="package.IsFeatured" /> Markera som "Populärast"</label>
+                    <label class="row mt-8" style="cursor:pointer"><input type="checkbox" @bind="package.IsVisible" /> Visa på hemsidan och i appen</label>
+                    <button class="btn btn-primary mt-16" style="width:100%" disabled="@string.IsNullOrWhiteSpace(package.Name)" @onclick="SavePackageAsync">Spara paket</button>
+                    @if (package.Id != 0)
+                    {
+                        @if (confirmDelete == $"p{package.Id}")
+                        {
+                            <div class="row mt-8">
+                                <span class="small grow">Ta bort "@package.Name" för gott?</span>
+                                <button class="btn btn-dark btn-xs" @onclick="() => confirmDelete = null">Avbryt</button>
+                                <button class="btn btn-ghost btn-xs" style="color:var(--bad)" @onclick="DeletePackageAsync">Ta bort</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button class="btn btn-dark btn-sm mt-8" style="width:100%" @onclick='() => confirmDelete = $"p{package.Id}"'>Ta bort paket…</button>
+                        }
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card empty">Välj ett paket för att ändra pris eller innehåll.<br /><span class="dim small">Tips: dölj ett paket istället för att ta bort det om det bara är tillfälligt.</span></div>
+            }
+        </div>
+        break;
+
+    case "omdomen":
+        <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start">
+            <div class="card">
+                <div class="card-title">
+                    <h3>Kundomdömen</h3>
+                    <button class="btn btn-primary btn-sm" @onclick="NewTestimonial"><Icon Name="plus" Size="16" /> Nytt omdöme</button>
+                </div>
+                @if (testimonials.Count == 0)
+                {
+                    <div class="empty">Inga omdömen än. Sektionen "Omdömen" döljs på hemsidan tills du publicerat minst ett.</div>
+                }
+                @foreach (var t in testimonials)
+                {
+                    <div class="activity">
+                        <div class="stack" style="gap:2px">
+                            <button class="btn btn-dark btn-xs" title="Flytta upp" @onclick="() => MoveTestimonialAsync(t.Id, -1)"><Icon Name="up" Size="14" /></button>
+                            <button class="btn btn-dark btn-xs" title="Flytta ner" @onclick="() => MoveTestimonialAsync(t.Id, 1)"><Icon Name="down" Size="14" /></button>
+                        </div>
+                        <div class="grow" style="cursor:pointer;min-width:0" @onclick="() => EditTestimonial(t)">
+                            <div>@t.Name <span class="dim small">· @t.Rating/5</span></div>
+                            <div class="dim small truncate">”@t.Text”</div>
+                        </div>
+                        <span class="pill @(t.IsPublished ? "pill-accent" : "pill-muted")">@(t.IsPublished ? "Publicerad" : "Utkast")</span>
+                    </div>
+                }
+                <p class="dim small mt-16">Publicera bara omdömen som kunden godkänt att du visar.</p>
+            </div>
+
+            @if (testimonial is not null)
+            {
+                <div class="card" style="position:sticky;top:24px">
+                    <div class="card-title"><h3>@(testimonial.Id == 0 ? "Nytt omdöme" : "Redigera omdöme")</h3>
+                        <button class="btn btn-dark btn-xs" @onclick="() => testimonial = null"><Icon Name="x" Size="14" /></button></div>
+                    <div class="field"><label>Namn som visas (t.ex. "Emma L.")</label><input class="input" @bind="testimonial.Name" /></div>
+                    <div class="field"><label>Omdöme</label><textarea class="input" rows="4" @bind="testimonial.Text"></textarea></div>
+                    <div class="form-row">
+                        <div class="field"><label>Resultat (valfritt)</label><input class="input" placeholder="+20 kg i knäböj" @bind="testimonial.Result" /></div>
+                        <div class="field"><label>Betyg</label>
+                            <select class="input" @bind="testimonial.Rating">
+                                @for (var i = 5; i >= 1; i--) { <option value="@i">@i av 5</option> }
+                            </select>
+                        </div>
+                    </div>
+                    <label class="row" style="cursor:pointer"><input type="checkbox" @bind="testimonial.IsPublished" /> Publicera på hemsidan</label>
+                    <button class="btn btn-primary mt-16" style="width:100%" @onclick="SaveTestimonialAsync">Spara omdöme</button>
+                    @if (testimonial.Id != 0)
+                    {
+                        @if (confirmDelete == $"t{testimonial.Id}")
+                        {
+                            <div class="row mt-8">
+                                <span class="small grow">Ta bort omdömet för gott?</span>
+                                <button class="btn btn-dark btn-xs" @onclick="() => confirmDelete = null">Avbryt</button>
+                                <button class="btn btn-ghost btn-xs" style="color:var(--bad)" @onclick="DeleteTestimonialAsync">Ta bort</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button class="btn btn-dark btn-sm mt-8" style="width:100%" @onclick='() => confirmDelete = $"t{testimonial.Id}"'>Ta bort omdöme…</button>
+                        }
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card empty">Lägg till ett omdöme när en kund gett dig ett.</div>
+            }
+        </div>
+        break;
+
+    case "appen":
+        <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start">
+            <div class="card">
+                <div class="card-title">
+                    <h3>Meddelanden till klienterna</h3>
+                    <button class="btn btn-primary btn-sm" @onclick="NewAnnouncement"><Icon Name="plus" Size="16" /> Nytt meddelande</button>
+                </div>
+                <p class="muted small" style="margin-bottom:12px">Aktiva meddelanden visas överst på startsidan i appen för alla klienter – t.ex. semester, ändrade tider eller en kampanj.</p>
+                @if (announcements.Count == 0) { <div class="empty">Inga meddelanden.</div> }
+                @foreach (var a in announcements)
+                {
+                    var live = a.IsActive && (a.ExpiresAt is null || a.ExpiresAt > DateTime.UtcNow);
+                    <div class="activity" style="cursor:pointer" @onclick="() => EditAnnouncement(a)">
+                        <div class="icon-circle" style="width:36px;height:36px"><Icon Name="bell" Size="18" /></div>
+                        <div class="grow" style="min-width:0">
+                            <div>@a.Title</div>
+                            <div class="dim small truncate">@a.Message</div>
+                        </div>
+                        <span class="pill @(live ? "pill-accent" : "pill-muted")">@(live ? "Visas" : a.IsActive ? "Utgått" : "Av")</span>
+                    </div>
+                }
+                <p class="dim small mt-16">Klienterna ser också dina paket och priser under Profil i appen.</p>
+            </div>
+
+            @if (announcement is not null)
+            {
+                <div class="card" style="position:sticky;top:24px">
+                    <div class="card-title"><h3>@(announcement.Id == 0 ? "Nytt meddelande" : "Redigera meddelande")</h3>
+                        <button class="btn btn-dark btn-xs" @onclick="() => announcement = null"><Icon Name="x" Size="14" /></button></div>
+                    <div class="field"><label>Rubrik</label><input class="input" maxlength="150" placeholder="Semesterstängt v. 28–30" @bind="announcement.Title" /></div>
+                    <div class="field"><label>Meddelande</label><textarea class="input" rows="4" @bind="announcement.Message"></textarea></div>
+                    <div class="field"><label>Visa till och med (valfritt)</label><input class="input" type="date" @bind="expiresOn" /></div>
+                    <label class="row" style="cursor:pointer"><input type="checkbox" @bind="announcement.IsActive" /> Visa i appen</label>
+                    <button class="btn btn-primary mt-16" style="width:100%" @onclick="SaveAnnouncementAsync">Spara meddelande</button>
+                    @if (announcement.Id != 0)
+                    {
+                        @if (confirmDelete == $"a{announcement.Id}")
+                        {
+                            <div class="row mt-8">
+                                <span class="small grow">Ta bort meddelandet för gott?</span>
+                                <button class="btn btn-dark btn-xs" @onclick="() => confirmDelete = null">Avbryt</button>
+                                <button class="btn btn-ghost btn-xs" style="color:var(--bad)" @onclick="DeleteAnnouncementAsync">Ta bort</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button class="btn btn-dark btn-sm mt-8" style="width:100%" @onclick='() => confirmDelete = $"a{announcement.Id}"'>Ta bort meddelande…</button>
+                        }
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card empty">Välj ett meddelande eller skriv ett nytt.</div>
+            }
+        </div>
+        break;
+}
+
+@code {
+    [Parameter] public string? Section { get; set; }
+
+    private static readonly (string Key, string Label)[] Sections =
+    [
+        ("hemsida", "Hemsidan"), ("licenser", "Licenser & utbildning"), ("priser", "Priser & paket"), ("omdomen", "Omdömen"), ("appen", "Meddelanden i appen"),
+    ];
+
+    private string Current => Sections.Any(s => s.Key == Section) ? Section! : "hemsida";
+
+    private static readonly TimeZoneInfo Stockholm = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+
+    private SiteSettings settings = new();
+    private List<ServicePackage> packages = [];
+    private List<Testimonial> testimonials = [];
+    private List<Announcement> announcements = [];
+    private List<Credential> credentials = [];
+    private Credential? credential;
+
+    private ServicePackage? package;
+    private Testimonial? testimonial;
+    private Announcement? announcement;
+    private DateTime? expiresOn;
+    private string? message, error, confirmDelete;
+
+    protected override async Task LoadAsync()
+    {
+        message = error = null;
+        settings = await Content.GetSettingsAsync();
+        packages = await Content.GetPackagesAsync(visibleOnly: false);
+        testimonials = await Content.GetTestimonialsAsync(publishedOnly: false);
+        announcements = await Content.GetAnnouncementsAsync();
+        credentials = await Content.GetCredentialsAsync();
+    }
+
+    private async Task Done(string? err, string ok)
+    {
+        confirmDelete = null;
+        if (err is not null) { error = err; message = null; return; }
+        await LoadAsync();
+        message = ok;
+    }
+
+    // ---- Hemsidan ----
+    private async Task SaveSettingsAsync()
+    {
+        await Done(await Content.SaveSettingsAsync(settings), "Hemsidan är uppdaterad.");
+    }
+
+    // ---- Licenser & utbildning ----
+    private void NewCredential() { error = null; credential = new Credential(); }
+    private void EditCredential(Credential c)
+    {
+        error = null; confirmDelete = null;
+        credential = new Credential { Id = c.Id, Title = c.Title, Issuer = c.Issuer, Year = c.Year, Description = c.Description, Url = c.Url, SortOrder = c.SortOrder };
+    }
+    private async Task SaveCredentialAsync()
+    {
+        var err = await Content.SaveCredentialAsync(credential!);
+        if (err is null) credential = null;
+        await Done(err, "Sparat – visas på sidan Om mig.");
+    }
+    private async Task DeleteCredentialAsync()
+    {
+        await Content.DeleteCredentialAsync(credential!.Id);
+        credential = null;
+        await Done(null, "Borttaget.");
+    }
+    private async Task MoveCredentialAsync(int id, int dir) { await Content.MoveCredentialAsync(id, dir); credentials = await Content.GetCredentialsAsync(); }
+
+    // ---- Paket ----
+    private void NewPackage() { error = null; package = new ServicePackage(); }
+    private void EditPackage(ServicePackage p)
+    {
+        error = null; confirmDelete = null;
+        package = new ServicePackage
+        {
+            Id = p.Id, Name = p.Name, Price = p.Price, Period = p.Period, Description = p.Description,
+            Features = p.Features, IsFeatured = p.IsFeatured, IsVisible = p.IsVisible, SortOrder = p.SortOrder
+        };
+    }
+    private async Task SavePackageAsync()
+    {
+        var err = await Content.SavePackageAsync(package!);
+        if (err is null) package = null;
+        await Done(err, "Paketet är sparat.");
+    }
+    private async Task DeletePackageAsync()
+    {
+        await Content.DeletePackageAsync(package!.Id);
+        package = null;
+        await Done(null, "Paketet är borttaget.");
+    }
+    private async Task MovePackageAsync(int id, int dir) { await Content.MovePackageAsync(id, dir); packages = await Content.GetPackagesAsync(false); }
+
+    // ---- Omdömen ----
+    private void NewTestimonial() { error = null; testimonial = new Testimonial(); }
+    private void EditTestimonial(Testimonial t)
+    {
+        error = null; confirmDelete = null;
+        testimonial = new Testimonial
+        {
+            Id = t.Id, Name = t.Name, Text = t.Text, Result = t.Result, Rating = t.Rating,
+            IsPublished = t.IsPublished, SortOrder = t.SortOrder, CreatedAt = t.CreatedAt
+        };
+    }
+    private async Task SaveTestimonialAsync()
+    {
+        var err = await Content.SaveTestimonialAsync(testimonial!);
+        if (err is null) testimonial = null;
+        await Done(err, "Omdömet är sparat.");
+    }
+    private async Task DeleteTestimonialAsync()
+    {
+        await Content.DeleteTestimonialAsync(testimonial!.Id);
+        testimonial = null;
+        await Done(null, "Omdömet är borttaget.");
+    }
+    private async Task MoveTestimonialAsync(int id, int dir) { await Content.MoveTestimonialAsync(id, dir); testimonials = await Content.GetTestimonialsAsync(false); }
+
+    // ---- Meddelanden ----
+    private void NewAnnouncement() { error = null; announcement = new Announcement(); expiresOn = null; }
+    private void EditAnnouncement(Announcement a)
+    {
+        error = null; confirmDelete = null;
+        announcement = new Announcement { Id = a.Id, Title = a.Title, Message = a.Message, IsActive = a.IsActive, CreatedAt = a.CreatedAt, ExpiresAt = a.ExpiresAt };
+        // Lagras som UTC-tidpunkten då dagen tar slut i Sverige – visa som datumet.
+        expiresOn = a.ExpiresAt is { } e ? TimeZoneInfo.ConvertTimeFromUtc(e, Stockholm).Date.AddDays(-1) : null;
+    }
+    private async Task SaveAnnouncementAsync()
+    {
+        announcement!.ExpiresAt = expiresOn is { } d
+            ? TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(d.Date.AddDays(1), DateTimeKind.Unspecified), Stockholm)
+            : null;
+        var err = await Content.SaveAnnouncementAsync(announcement);
+        if (err is null) announcement = null;
+        await Done(err, "Meddelandet är sparat.");
+    }
+    private async Task DeleteAnnouncementAsync()
+    {
+        await Content.DeleteAnnouncementAsync(announcement!.Id);
+        announcement = null;
+        await Done(null, "Meddelandet är borttaget.");
+    }
+}

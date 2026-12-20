@@ -9,6 +9,10 @@ public partial class HomeViewModel(ApiClient api) : BaseViewModel
 {
     [ObservableProperty] public partial ClientDashboardDto? Data { get; set; }
     [ObservableProperty] public partial bool IsRefreshing { get; set; }
+    /// <summary>Aktiva meddelanden från coachen (Admin → Meddelanden i appen).</summary>
+    [ObservableProperty] public partial List<AnnouncementDto> Announcements { get; set; } = [];
+    public bool HasAnnouncements => Announcements.Count > 0;
+    partial void OnAnnouncementsChanged(List<AnnouncementDto> value) => OnPropertyChanged(nameof(HasAnnouncements));
 
     public string Greeting => DateTime.Now.Hour switch { < 10 => "God morgon", < 18 => "Välkommen tillbaka", _ => "God kväll" };
     public string FirstName => Data?.User.FirstName ?? "";
@@ -38,12 +42,19 @@ public partial class HomeViewModel(ApiClient api) : BaseViewModel
     partial void OnDataChanged(ClientDashboardDto? value) => OnPropertyChanged(string.Empty);
 
     [RelayCommand]
-    public Task LoadAsync() => RunAsync(async () => Data = await api.GetDashboardAsync());
+    public Task LoadAsync() => RunAsync(LoadAllAsync);
+
+    private async Task LoadAllAsync()
+    {
+        Data = await api.GetDashboardAsync();
+        // Meddelanden är ett tillägg – ett fel här ska inte stoppa startsidan.
+        try { Announcements = (await api.GetInfoAsync())?.Announcements ?? []; } catch { }
+    }
 
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        await RunAsync(async () => Data = await api.GetDashboardAsync(), showBusy: false);
+        await RunAsync(LoadAllAsync, showBusy: false);
         IsRefreshing = false;
     }
 

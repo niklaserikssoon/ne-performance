@@ -51,6 +51,7 @@
             <div class="field"><label>Instruktioner</label><textarea class="input" @bind="editing.Instructions"></textarea></div>
             <div class="field"><label>Bild-URL</label><input class="input" @bind="editing.ImageUrl" placeholder="https://…" /></div>
             <div class="field"><label>Film-URL (YouTube, Vimeo…)</label><input class="input" @bind="editing.VideoUrl" placeholder="https://…" /></div>
+            @if (saveError is not null) { <div class="alert alert-error">@saveError</div> }
             <button class="btn btn-primary" style="width:100%" disabled="@string.IsNullOrWhiteSpace(editing.Name)" @onclick="SaveAsync">Spara</button>
         </div>
     }
@@ -64,20 +65,32 @@
     private List<Exercise> all = [];
     private string search = "";
     private Exercise? editing;
+    private string? saveError;
 
     private IEnumerable<Exercise> Filtered => all.Where(e => string.IsNullOrWhiteSpace(search)
         || e.Name.Contains(search, StringComparison.OrdinalIgnoreCase) || e.MuscleGroup.Contains(search, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task LoadAsync() => all = await Exercises.GetAllAsync();
 
-    private void New() => editing = new Exercise();
-    private void Edit(Exercise e) => editing = e;
+    private void New() { editing = new Exercise(); saveError = null; }
+
+    // Redigera en kopia – listan ändras först när sparningen lyckas.
+    private void Edit(Exercise e)
+    {
+        saveError = null;
+        editing = new Exercise
+        {
+            Id = e.Id, Name = e.Name, MuscleGroup = e.MuscleGroup, Equipment = e.Equipment,
+            Instructions = e.Instructions, ImageUrl = e.ImageUrl, VideoUrl = e.VideoUrl, CreatedById = e.CreatedById
+        };
+    }
 
     private async Task SaveAsync()
     {
         if (string.IsNullOrWhiteSpace(editing!.ImageUrl)) editing.ImageUrl = null;
         if (string.IsNullOrWhiteSpace(editing.VideoUrl)) editing.VideoUrl = null;
-        await Exercises.SaveAsync(editing, CoachId);
+        saveError = await Exercises.SaveAsync(editing, CoachId);
+        if (saveError is not null) return;
         editing = null;
         await LoadAsync();
     }

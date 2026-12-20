@@ -107,7 +107,10 @@ client.MapGet("/schedule", async (DateOnly from, DateOnly to, HttpContext http, 
         ? Results.BadRequest("Ogiltigt datumintervall.")
         : Results.Ok(await svc.GetScheduleAsync(Uid(http), from, to)));
 
-client.MapGet("/history", (HttpContext http, ClientTrainingService svc) => svc.GetHistoryAsync(Uid(http)));
+// Meddelanden, priser och kontaktuppgifter som coachen styr från adminpanelen.
+client.MapGet("/info", (SiteContentService svc) => svc.GetClientInfoAsync());
+
+client.MapGet("/history",(HttpContext http, ClientTrainingService svc) => svc.GetHistoryAsync(Uid(http)));
 
 client.MapGet("/records", (HttpContext http, ClientTrainingService svc) => svc.GetPersonalRecordsAsync(Uid(http)));
 
@@ -133,7 +136,10 @@ client.MapDelete("/sessions/{id:int}/sets/{setId:int}", async (int id, int setId
     await svc.DeleteSetAsync(Uid(http), id, setId) ? Results.NoContent() : Results.NotFound());
 
 client.MapPost("/sessions/{id:int}/exercises", async (int id, AddExerciseToSessionRequest req, HttpContext http, ClientTrainingService svc) =>
-    await svc.AddExerciseAsync(Uid(http), id, req.ExerciseId) ? Results.NoContent() : Results.NotFound());
+{
+    try { return await svc.AddExerciseAsync(Uid(http), id, req.ExerciseId, req.Name) ? Results.NoContent() : Results.NotFound(); }
+    catch (ArgumentException ex) { return Results.BadRequest(ex.Message); }
+});
 
 client.MapPost("/sessions/{id:int}/complete", async (int id, CompleteSessionRequest req, HttpContext http, ClientTrainingService svc) =>
     await svc.CompleteSessionAsync(Uid(http), id, req.Notes) is { } s ? Results.Ok(s) : Results.NotFound());

@@ -40,7 +40,8 @@ public record WorkoutDetailDto(int Id, string Name, string Focus, string? Notes,
 public record StartSessionRequest(int? WorkoutTemplateId, string? Name);
 public record LogSetRequest(int ExerciseId, int SetNumber, decimal WeightKg, int Reps, decimal? Rpe);
 public record CompleteSessionRequest(string? Notes);
-public record AddExerciseToSessionRequest(int ExerciseId);
+/// <summary>Ange ExerciseId för en befintlig övning, eller Name – nya namn sparas automatiskt i övningsbanken.</summary>
+public record AddExerciseToSessionRequest(int? ExerciseId, string? Name = null);
 
 public record SetLogDto(int Id, int ExerciseId, int SetNumber, decimal WeightKg, int Reps, decimal? Rpe);
 
@@ -73,3 +74,10 @@ public record ClientDashboardDto(
     List<ScheduleItemDto> Upcoming,
     List<PersonalRecordDto> RecentRecords,
     string? LatestCoachComment);
+
+// ---------- Info från coachen (adminpanelen) ----------
+public record AnnouncementDto(int Id, string Title, string Message, DateTime CreatedAt);
+
+public record ServicePackageDto(string Name, string PriceText, string Period, string Description, List<string> Features, bool IsFeatured);
+
+public record ClientInfoDto(List<AnnouncementDto> Announcements, List<ServicePackageDto> Packages, string ContactEmail, string? Phone);

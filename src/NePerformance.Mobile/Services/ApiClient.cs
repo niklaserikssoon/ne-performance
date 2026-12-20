@@ -81,6 +81,9 @@ public class ApiClient
 
     // ---- Klient ----
     public Task<ClientDashboardDto?> GetDashboardAsync() => SendAsync<ClientDashboardDto>(HttpMethod.Get, "/api/client/dashboard");
+
+    /// <summary>Meddelanden, paket/priser och kontaktuppgifter som coachen styr från adminpanelen.</summary>
+    public Task<ClientInfoDto?> GetInfoAsync() => SendAsync<ClientInfoDto>(HttpMethod.Get, "/api/client/info");
     public Task<ProgramDto?> GetProgramAsync() => SendAsync<ProgramDto>(HttpMethod.Get, "/api/client/program");
     public Task<WorkoutDetailDto?> GetWorkoutAsync(int id) => SendAsync<WorkoutDetailDto>(HttpMethod.Get, $"/api/client/workouts/{id}");
     public Task<List<ScheduleItemDto>?> GetScheduleAsync(DateOnly from, DateOnly to) =>
@@ -96,8 +99,9 @@ public class ApiClient
         SendAsync<SetLogDto>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/sets", req);
     public Task DeleteSetAsync(int sessionId, int setId) =>
         SendAsync<object>(HttpMethod.Delete, $"/api/client/sessions/{sessionId}/sets/{setId}");
-    public Task AddExerciseAsync(int sessionId, int exerciseId) =>
-        SendAsync<object>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/exercises", new AddExerciseToSessionRequest(exerciseId));
+    /// <summary>Befintlig övning (exerciseId) eller nytt namn – nya namn sparas i övningsbanken av servern.</summary>
+    public Task AddExerciseAsync(int sessionId, int? exerciseId, string? name = null) =>
+        SendAsync<object>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/exercises", new AddExerciseToSessionRequest(exerciseId, name));
     public Task<SessionDto?> CompleteSessionAsync(int sessionId, string? notes) =>
         SendAsync<SessionDto>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/complete", new CompleteSessionRequest(notes));
     public Task ShareSessionAsync(int sessionId, bool shared) =>

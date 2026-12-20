@@ -1,0 +1,78 @@
+@page "/om-mig"
+@inject SiteContentService Content
+
+<PageTitle>Om mig – @SiteContent.CompanyName</PageTitle>
+
+<section class="section">
+    <div class="container grid grid-2" style="gap:48px;align-items:start">
+        @if (settings.AboutImageUrl is { } img)
+        {
+            <img class="about-photo" src="@img" alt="@settings.AboutTitle" style="object-fit:cover" />
+        }
+        else
+        {
+            <div class="about-photo">Plats för din bild<br />(lägg till bild-URL i Admin)</div>
+        }
+        <div>
+            <div class="eyebrow">Om mig</div>
+            <h1 class="section-title">@settings.AboutTitle</h1>
+            @foreach (var para in Paragraphs(settings.AboutText))
+            {
+                <p class="section-lead">@para</p>
+            }
+            <div class="row mt-24" style="flex-wrap:wrap">
+                @foreach (var f in settings.AboutFactList)
+                {
+                    <span class="pill pill-soft"><Icon Name="check" Size="14" /> @f</span>
+                }
+            </div>
+            <div class="hero-actions mt-32">
+                <a class="btn btn-primary" href="/#kontakt">Boka gratis konsultation <Icon Name="arrow" Size="18" /></a>
+                <a class="btn btn-ghost" href="/#tjanster">Se priser</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (credentials.Count > 0)
+{
+    <section class="section">
+        <div class="container">
+            <div class="eyebrow">Licenser & utbildning</div>
+            <h2 class="section-title">Kompetens du kan lita på</h2>
+            <div class="grid grid-3 mt-32">
+                @foreach (var c in credentials)
+                {
+                    <div class="card stack">
+                        <div class="row">
+                            <div class="icon-circle"><Icon Name="trophy" /></div>
+                            <div class="grow">
+                                <h4>@c.Title</h4>
+                                <div class="muted small">@c.Issuer@(c.Year is { } y ? $" · {y}" : "")</div>
+                            </div>
+                        </div>
+                        @if (c.Description is not null) { <p class="muted small">@c.Description</p> }
+                        @if (c.Url is not null)
+                        {
+                            <a class="small" href="@c.Url" target="_blank" rel="noopener">Visa intyg <Icon Name="arrow" Size="14" /></a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+@code {
+    private SiteSettings settings = SiteContentDefaults.Settings();
+    private List<Credential> credentials = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        settings = await Content.GetSettingsAsync();
+        credentials = await Content.GetCredentialsAsync();
+    }
+
+    private static IEnumerable<string> Paragraphs(string text) =>
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}

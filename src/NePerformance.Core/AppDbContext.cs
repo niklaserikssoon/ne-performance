@@ -20,10 +20,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<WeeklyCheckIn> CheckIns => Set<WeeklyCheckIn>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
+    public DbSet<ServicePackage> ServicePackages => Set<ServicePackage>();
+    public DbSet<Testimonial> Testimonials => Set<Testimonial>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<Credential> Credentials => Set<Credential>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+
+        b.Entity<SiteSettings>(e => e.Property(x => x.Id).ValueGeneratedNever());
+        b.Entity<ServicePackage>(e => e.Property(x => x.Name).HasMaxLength(100));
+        b.Entity<Testimonial>(e => e.Property(x => x.Name).HasMaxLength(100));
+        b.Entity<Announcement>(e => e.Property(x => x.Title).HasMaxLength(150));
+        b.Entity<Credential>(e => { e.Property(x => x.Title).HasMaxLength(150); e.Property(x => x.Issuer).HasMaxLength(150); });
 
         b.Entity<AppUser>(e =>
         {
@@ -39,7 +50,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(x => x.Email).HasMaxLength(256);
         });
 
-        b.Entity<Exercise>(e => e.Property(x => x.Name).HasMaxLength(150));
+        // Unikt namn = en gemensam övningsbank utan dubbletter (SQL Servers standardsortering är skiftlägesokänslig).
+        b.Entity<Exercise>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(150);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
 
         b.Entity<TrainingProgram>(e =>
         {
