@@ -46,6 +46,7 @@ jobs:
       # Samma workload-versioner som på utvecklingsdatorn (låsta via rollback-fil)
       - name: Installera MAUI iOS-workload (låst version)
         run: |
+          dotnet --version
           dotnet workload config --update-mode manifests
           dotnet workload install maui-ios --from-rollback-file .github/workload-rollback.json
           dotnet workload list
