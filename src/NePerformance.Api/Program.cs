@@ -107,7 +107,10 @@ client.MapGet("/schedule", async (DateOnly from, DateOnly to, HttpContext http, 
         ? Results.BadRequest("Ogiltigt datumintervall.")
         : Results.Ok(await svc.GetScheduleAsync(Uid(http), from, to)));
 
-client.MapGet("/history", (HttpContext http, ClientTrainingService svc) => svc.GetHistoryAsync(Uid(http)));
+// Meddelanden, priser och kontaktuppgifter som coachen styr från adminpanelen.
+client.MapGet("/info", (SiteContentService svc) => svc.GetClientInfoAsync());
+
+client.MapGet("/history",(HttpContext http, ClientTrainingService svc) => svc.GetHistoryAsync(Uid(http)));
 
 client.MapGet("/records", (HttpContext http, ClientTrainingService svc) => svc.GetPersonalRecordsAsync(Uid(http)));
 

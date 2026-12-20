@@ -32,6 +32,14 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
+        // Hemsidans innehåll (redigeras sedan i adminpanelen). Inga omdömen läggs in – de skrivs in när de finns.
+        if (!await db.SiteSettings.AnyAsync())
+        {
+            db.SiteSettings.Add(Services.SiteContentDefaults.Settings());
+            if (!await db.ServicePackages.AnyAsync()) db.ServicePackages.AddRange(Services.SiteContentDefaults.Packages());
+            await db.SaveChangesAsync();
+        }
+
         // Produktion: skapa en engångs-aktiveringslänk för första coachen (Bootstrap:CoachEmail i konfigurationen).
         var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
         var bootstrapEmail = config["Bootstrap:CoachEmail"];

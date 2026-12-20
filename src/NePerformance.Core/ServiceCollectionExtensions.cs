@@ -10,7 +10,8 @@ public static class ServiceCollectionExtensions
     /// <summary>Registrerar databas + tjänstelager. Används av både Web (coachportal/hemsida) och API (mobilapp).</summary>
     public static IServiceCollection AddNePerformanceCore(this IServiceCollection services, IConfiguration config)
     {
-        services.AddDbContext<AppDbContext>(o =>
+        // Fabriken registrerar även AppDbContext som scoped (används av Identity och övriga tjänster).
+        services.AddDbContextFactory<AppDbContext>(o =>
             o.UseSqlServer(config.GetConnectionString("Default")
                 ?? throw new InvalidOperationException("ConnectionStrings:Default saknas."),
                 // Azure SQL serverless pausar vid inaktivitet – försök igen medan den vaknar.
@@ -22,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ExerciseService>();
         services.AddScoped<InvitationService>();
         services.AddScoped<LeadService>();
+        services.AddScoped<SiteContentService>();
         services.AddSingleton<IEmailSender, LoggingEmailSender>();
         return services;
     }

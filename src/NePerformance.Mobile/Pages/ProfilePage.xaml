@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:NePerformance.Mobile.ViewModels"
+             xmlns:dto="clr-namespace:NePerformance.Shared;assembly=NePerformance.Shared"
              x:Class="NePerformance.Mobile.Pages.ProfilePage"
              x:DataType="vm:ProfileViewModel"
              Shell.NavBarIsVisible="False">
@@ -22,6 +23,49 @@
                         </VerticalStackLayout>
                     </Grid>
                 </Border>
+
+                <!-- Kontakt med coachen -->
+                <Label Text="Din coach" Style="{StaticResource H2}" Margin="0,8,0,0" IsVisible="{Binding Info, Converter={StaticResource HasValue}}" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding Info, Converter={StaticResource HasValue}}">
+                    <Button Text="Mejla" Style="{StaticResource DarkButton}" Command="{Binding EmailCoachCommand}" />
+                    <Button Grid.Column="1" Text="Ring" Style="{StaticResource DarkButton}" Command="{Binding CallCoachCommand}" IsEnabled="{Binding HasPhone}" />
+                </Grid>
+
+                <!-- Paket & priser (Admin → Priser & paket) -->
+                <Label Text="Tjänster &amp; priser" Style="{StaticResource H2}" Margin="0,8,0,0" IsVisible="{Binding HasPackages}" />
+                <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Info.Packages}" IsVisible="{Binding HasPackages}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="dto:ServicePackageDto">
+                            <Border Style="{StaticResource Card}" Padding="16">
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Name}" FontSize="16" FontFamily="OpenSansSemibold" />
+                                        <Border Grid.Column="1" Style="{StaticResource PillAccent}" IsVisible="{Binding IsFeatured}">
+                                            <Label Text="Populärast" Style="{StaticResource PillLabel}" TextColor="{StaticResource AccentInk}" />
+                                        </Border>
+                                    </Grid>
+                                    <Label TextColor="{StaticResource Accent}">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="{Binding PriceText}" FontSize="22" FontFamily="OpenSansSemibold" />
+                                                <Span Text=" " />
+                                                <Span Text="{Binding Period}" FontSize="13" />
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                    <Label Text="{Binding Description}" Style="{StaticResource Muted}" FontSize="13" />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Features}" Spacing="2">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Label Text="{Binding ., StringFormat='✓  {0}'}" FontSize="13" />
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
 
                 <Border Style="{StaticResource Card}">
                     <VerticalStackLayout Spacing="14">

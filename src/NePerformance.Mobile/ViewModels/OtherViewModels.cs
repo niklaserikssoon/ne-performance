@@ -116,7 +116,31 @@ public partial class ProfileViewModel(AuthService auth, ApiClient api) : BaseVie
     public string Server => api.BaseUrl;
     public string Version => $"Version {AppInfo.Current.VersionString}";
 
-    public void Refresh() => OnPropertyChanged(string.Empty);
+    /// <summary>Paket, priser och kontakt – styrs av coachen i adminpanelen.</summary>
+    [ObservableProperty] public partial ClientInfoDto? Info { get; set; }
+    public bool HasPackages => Info?.Packages.Count > 0;
+    public bool HasPhone => !string.IsNullOrEmpty(Info?.Phone);
+
+    public void Refresh()
+    {
+        OnPropertyChanged(string.Empty);
+        _ = RunAsync(async () => { Info = await api.GetInfoAsync(); OnPropertyChanged(string.Empty); }, showBusy: false);
+    }
+
+    [RelayCommand]
+    private async Task EmailCoachAsync()
+    {
+        if (string.IsNullOrEmpty(Info?.ContactEmail)) return;
+        try { await Launcher.Default.OpenAsync($"mailto:{Info.ContactEmail}"); } catch { await AlertAsync("Mejl", Info.ContactEmail); }
+    }
+
+    [RelayCommand]
+    private async Task CallCoachAsync()
+    {
+        if (string.IsNullOrEmpty(Info?.Phone)) return;
+        try { await Launcher.Default.OpenAsync($"tel:{new string(Info.Phone.Where(c => char.IsDigit(c) || c == '+').ToArray())}"); }
+        catch { await AlertAsync("Telefon", Info.Phone); }
+    }
 
     [RelayCommand]
     private async Task LogoutAsync()

@@ -74,3 +74,10 @@ public record ClientDashboardDto(
     List<ScheduleItemDto> Upcoming,
     List<PersonalRecordDto> RecentRecords,
     string? LatestCoachComment);
+
+// ---------- Info från coachen (adminpanelen) ----------
+public record AnnouncementDto(int Id, string Title, string Message, DateTime CreatedAt);
+
+public record ServicePackageDto(string Name, string PriceText, string Period, string Description, List<string> Features, bool IsFeatured);
+
+public record ClientInfoDto(List<AnnouncementDto> Announcements, List<ServicePackageDto> Packages, string ContactEmail, string? Phone);

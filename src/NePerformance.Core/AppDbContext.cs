@@ -20,10 +20,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<WeeklyCheckIn> CheckIns => Set<WeeklyCheckIn>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<Lead> Leads => Set<Lead>();
+    public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
+    public DbSet<ServicePackage> ServicePackages => Set<ServicePackage>();
+    public DbSet<Testimonial> Testimonials => Set<Testimonial>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+
+        b.Entity<SiteSettings>(e => e.Property(x => x.Id).ValueGeneratedNever());
+        b.Entity<ServicePackage>(e => e.Property(x => x.Name).HasMaxLength(100));
+        b.Entity<Testimonial>(e => e.Property(x => x.Name).HasMaxLength(100));
+        b.Entity<Announcement>(e => e.Property(x => x.Title).HasMaxLength(150));
 
         b.Entity<AppUser>(e =>
         {

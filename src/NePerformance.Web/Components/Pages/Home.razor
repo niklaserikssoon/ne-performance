@@ -1,15 +1,16 @@
 ﻿@page "/"
 @using System.ComponentModel.DataAnnotations
 @inject LeadService Leads
+@inject SiteContentService Content
 
 <PageTitle>@SiteContent.CompanyName – Personlig träning</PageTitle>
 
 <section class="hero">
     <div class="container hero-grid">
         <div>
-            <div class="eyebrow">@SiteContent.HeroEyebrow · @SiteContent.Location</div>
-            <h1>Bli starkare.<span class="accent">Varje vecka.</span></h1>
-            <p class="lead">@SiteContent.HeroText</p>
+            <div class="eyebrow">@settings.HeroEyebrow · @settings.Location</div>
+            <h1>@settings.HeroTitle<span class="accent">@settings.HeroTitleAccent</span></h1>
+            <p class="lead">@settings.HeroText</p>
             <div class="hero-actions">
                 <a class="btn btn-primary" href="#kontakt">Boka gratis konsultation <Icon Name="arrow" Size="18" /></a>
                 <a class="btn btn-ghost" href="#tjanster">Se priser</a>
@@ -59,13 +60,20 @@
 
 <section id="om" class="section">
     <div class="container grid grid-2" style="gap:48px;align-items:center">
-        <div class="about-photo">Plats för din bild<br />(lägg i wwwroot/img)</div>
+        @if (settings.AboutImageUrl is { } img)
+        {
+            <img class="about-photo" src="@img" alt="@settings.AboutTitle" style="object-fit:cover" />
+        }
+        else
+        {
+            <div class="about-photo">Plats för din bild<br />(lägg till bild-URL i Admin)</div>
+        }
         <div>
             <div class="eyebrow">Om mig</div>
-            <h2 class="section-title">@SiteContent.AboutTitle</h2>
-            <p class="section-lead">@SiteContent.AboutText</p>
+            <h2 class="section-title">@settings.AboutTitle</h2>
+            <p class="section-lead">@settings.AboutText</p>
             <div class="row mt-24" style="flex-wrap:wrap">
-                @foreach (var f in SiteContent.AboutFacts)
+                @foreach (var f in settings.AboutFactList)
                 {
                     <span class="pill pill-soft"><Icon Name="check" Size="14" /> @f</span>
                 }
@@ -80,19 +88,19 @@
         <h2 class="section-title">Välj ditt upplägg</h2>
         <p class="section-lead">Alla upplägg inkluderar NE Performance-appen med ditt personliga program, träningsdagbok och uppföljning.</p>
         <div class="grid grid-3 mt-32">
-            @foreach (var s in SiteContent.Services)
+            @foreach (var s in packages)
             {
-                <div class="card service-card @(s.Featured ? "featured" : "")">
+                <div class="card service-card @(s.IsFeatured ? "featured" : "")">
                     <div class="row-between">
                         <h3>@s.Name</h3>
-                        @if (s.Featured) { <span class="pill pill-accent">Populärast</span> }
+                        @if (s.IsFeatured) { <span class="pill pill-accent">Populärast</span> }
                     </div>
-                    <div class="service-price">@s.Price <small>@s.Period</small></div>
+                    <div class="service-price">@s.PriceText <small>@s.Period</small></div>
                     <p class="muted small">@s.Description</p>
                     <ul class="feature-list">
-                        @foreach (var f in s.Features) { <li><Icon Name="check" /> @f</li> }
+                        @foreach (var f in s.FeatureList) { <li><Icon Name="check" /> @f</li> }
                     </ul>
-                    <a class="btn @(s.Featured ? "btn-primary" : "btn-ghost") mt-8" href="/?tjanst=@Uri.EscapeDataString(s.Name)#kontakt" style="margin-top:auto">Kom igång</a>
+                    <a class="btn @(s.IsFeatured ? "btn-primary" : "btn-ghost") mt-8" href="/?tjanst=@Uri.EscapeDataString(s.Name)#kontakt" style="margin-top:auto">Kom igång</a>
                 </div>
             }
         </div>
@@ -116,25 +124,29 @@
     </div>
 </section>
 
+@* Sektionen visas bara när det finns publicerade omdömen (Admin → Omdömen). *@
+@if (testimonials.Count > 0)
+{
 <section id="omdomen" class="section">
     <div class="container">
         <div class="eyebrow">Omdömen</div>
         <h2 class="section-title">Vad klienterna säger</h2>
         <div class="grid grid-3 mt-32">
-            @foreach (var t in SiteContent.Testimonials)
+            @foreach (var t in testimonials)
             {
                 <div class="card stack">
-                    <div class="stars">@for (var i = 0; i < 5; i++) { <Icon Name="star" Size="16" /> }</div>
+                    <div class="stars" aria-label="@t.Rating av 5 stjärnor">@for (var i = 0; i < t.Rating; i++) { <Icon Name="star" Size="16" /> }</div>
                     <p>”@t.Text”</p>
                     <div class="row-between mt-8">
                         <span class="muted small">@t.Name</span>
-                        <span class="pill pill-soft">@t.Result</span>
+                        @if (t.Result is not null) { <span class="pill pill-soft">@t.Result</span> }
                     </div>
                 </div>
             }
         </div>
     </div>
 </section>
+}
 
 <section id="kontakt" class="section">
     <div class="container grid grid-2" style="gap:48px">
@@ -142,9 +154,15 @@
             <div class="eyebrow">Kontakt</div>
             <h2 class="section-title">Redo att komma igång?</h2>
             <p class="section-lead">Skicka en intresseanmälan så hör jag av mig inom 24 timmar för en kostnadsfri konsultation.</p>
+            @if (!settings.AcceptingClients)
+            {
+                <div class="alert alert-ok mt-16">Just nu är det fullt med klienter – skicka gärna en anmälan ändå så hör jag av mig när en plats blir ledig.</div>
+            }
             <div class="stack mt-24 muted">
-                <div class="row"><Icon Name="mail" /> @SiteContent.Email</div>
-                <div class="row"><Icon Name="target" /> @SiteContent.Location</div>
+                <div class="row"><Icon Name="mail" /> @settings.ContactEmail</div>
+                @if (settings.Phone is not null) { <div class="row"><Icon Name="phone" /> @settings.Phone</div> }
+                <div class="row"><Icon Name="target" /> @settings.Location</div>
+                @if (settings.InstagramUrl is not null) { <a class="row" href="@settings.InstagramUrl" target="_blank" rel="noopener"><Icon Name="arrow" /> Instagram</a> }
             </div>
             <div class="card mt-32 row">
                 <div class="icon-circle"><Icon Name="lock" /></div>
@@ -188,7 +206,7 @@
                     <div class="field">
                         <label for="service">Intresserad av</label>
                         <InputSelect id="service" class="input" @bind-Value="Form.Service">
-                            @foreach (var s in SiteContent.Services) { <option value="@s.Name">@s.Name</option> }
+                            @foreach (var s in packages) { <option value="@s.Name">@s.Name</option> }
                             <option value="Vet inte än">Vet inte än</option>
                         </InputSelect>
                     </div>
@@ -218,10 +236,21 @@
         ("lock", "Privat träningsdagbok", "Egen träning är privat – du väljer själv vad du delar."),
     ];
 
-    protected override void OnInitialized()
+    private SiteSettings settings = SiteContentDefaults.Settings();
+    private List<ServicePackage> packages = [];
+    private List<Testimonial> testimonials = [];
+
+    protected override async Task OnInitializedAsync()
     {
-        Form ??= new();
-        Form.Service ??= PreselectedService ?? SiteContent.Services[1].Name;
+        Form ??= new(); // innan första await – sidan renderas medan data laddas
+
+        settings = await Content.GetSettingsAsync();
+        packages = await Content.GetPackagesAsync(visibleOnly: true);
+        testimonials = await Content.GetTestimonialsAsync(publishedOnly: true);
+
+        Form.Service ??= PreselectedService
+            ?? (packages.FirstOrDefault(p => p.IsFeatured) ?? packages.FirstOrDefault())?.Name
+            ?? "Vet inte än";
     }
 
     private async Task SubmitAsync()

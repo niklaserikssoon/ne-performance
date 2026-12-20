@@ -81,6 +81,9 @@ public class ApiClient
 
     // ---- Klient ----
     public Task<ClientDashboardDto?> GetDashboardAsync() => SendAsync<ClientDashboardDto>(HttpMethod.Get, "/api/client/dashboard");
+
+    /// <summary>Meddelanden, paket/priser och kontaktuppgifter som coachen styr från adminpanelen.</summary>
+    public Task<ClientInfoDto?> GetInfoAsync() => SendAsync<ClientInfoDto>(HttpMethod.Get, "/api/client/info");
     public Task<ProgramDto?> GetProgramAsync() => SendAsync<ProgramDto>(HttpMethod.Get, "/api/client/program");
     public Task<WorkoutDetailDto?> GetWorkoutAsync(int id) => SendAsync<WorkoutDetailDto>(HttpMethod.Get, $"/api/client/workouts/{id}");
     public Task<List<ScheduleItemDto>?> GetScheduleAsync(DateOnly from, DateOnly to) =>
