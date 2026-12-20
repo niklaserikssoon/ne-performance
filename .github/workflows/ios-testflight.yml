@@ -25,15 +25,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # .NET for iOS 26.5 kräver Xcode 26.5. Välj den om den finns, annars senaste 26.x
-      # (då stängs den strikta versionskontrollen av – samma huvudversion av SDK:t).
+      # .NET for iOS 26.5.10301 (låst i .github/workload-rollback.json) kräver Xcode 26.6.
+      # Byts workload-versionen måste Xcode-versionen här följa med.
       - name: Välj Xcode som matchar .NET for iOS
         run: |
           echo "Tillgängliga: $(ls -d /Applications/Xcode_*.app | xargs -n1 basename | tr '\n' ' ')"
-          XCODE=$(ls -d /Applications/Xcode_26.5*.app 2>/dev/null | sort -V | tail -1)
+          XCODE=$(ls -d /Applications/Xcode_26.6*.app 2>/dev/null | sort -V | tail -1)
           if [ -z "$XCODE" ]; then
-            XCODE=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)
-            echo "XCODE_FLAGS=-p:ValidateXcodeVersion=false" >> $GITHUB_ENV
+            echo "::error::Xcode 26.6 saknas på runnern"; exit 1
           fi
           echo "Använder $XCODE"
           sudo xcode-select -s "$XCODE"
@@ -84,7 +83,6 @@ jobs:
             -p:CodesignKey="Apple Distribution" \
             -p:CodesignProvision="$PROFILE_NAME" \
             -p:ApplicationVersion=${{ github.run_number }} \
-            $XCODE_FLAGS \
             -o $RUNNER_TEMP/ipa
           ls -la $RUNNER_TEMP/ipa
 
