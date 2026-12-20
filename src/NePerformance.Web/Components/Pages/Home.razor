@@ -77,7 +77,12 @@
                 {
                     <span class="pill pill-soft"><Icon Name="check" Size="14" /> @f</span>
                 }
+                @foreach (var c in credentials)
+                {
+                    <span class="pill pill-accent"><Icon Name="trophy" Size="14" /> @c.Title@(c.Issuer.Length > 0 ? $" – {c.Issuer}" : "")</span>
+                }
             </div>
+            <a class="btn btn-ghost btn-sm mt-24" href="/om-mig">Mer om mig <Icon Name="arrow" Size="16" /></a>
         </div>
     </div>
 </section>
@@ -239,6 +244,7 @@
     private SiteSettings settings = SiteContentDefaults.Settings();
     private List<ServicePackage> packages = [];
     private List<Testimonial> testimonials = [];
+    private List<Credential> credentials = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -247,6 +253,7 @@
         settings = await Content.GetSettingsAsync();
         packages = await Content.GetPackagesAsync(visibleOnly: true);
         testimonials = await Content.GetTestimonialsAsync(publishedOnly: true);
+        credentials = await Content.GetCredentialsAsync();
 
         Form.Service ??= PreselectedService
             ?? (packages.FirstOrDefault(p => p.IsFeatured) ?? packages.FirstOrDefault())?.Name

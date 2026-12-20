@@ -63,6 +63,69 @@
         </div>
         break;
 
+    case "licenser":
+        <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start">
+            <div class="card">
+                <div class="card-title">
+                    <h3>Licenser & utbildning</h3>
+                    <button class="btn btn-primary btn-sm" @onclick="NewCredential"><Icon Name="plus" Size="16" /> Lägg till</button>
+                </div>
+                <p class="muted small" style="margin-bottom:12px">Visas på sidan <a href="/om-mig" target="_blank">Om mig</a> och som etiketter under presentationen på startsidan.</p>
+                @if (credentials.Count == 0) { <div class="empty">Inget tillagt än – t.ex. din PT-licens.</div> }
+                @foreach (var c in credentials)
+                {
+                    <div class="activity">
+                        <div class="stack" style="gap:2px">
+                            <button class="btn btn-dark btn-xs" title="Flytta upp" @onclick="() => MoveCredentialAsync(c.Id, -1)"><Icon Name="up" Size="14" /></button>
+                            <button class="btn btn-dark btn-xs" title="Flytta ner" @onclick="() => MoveCredentialAsync(c.Id, 1)"><Icon Name="down" Size="14" /></button>
+                        </div>
+                        <div class="icon-circle" style="width:36px;height:36px"><Icon Name="trophy" Size="18" /></div>
+                        <div class="grow" style="cursor:pointer" @onclick="() => EditCredential(c)">
+                            <div>@c.Title</div>
+                            <div class="dim small">@c.Issuer@(c.Year is { } y ? $" · {y}" : "")</div>
+                        </div>
+                        <button class="btn btn-ghost btn-xs" @onclick="() => EditCredential(c)">Redigera</button>
+                    </div>
+                }
+            </div>
+
+            @if (credential is not null)
+            {
+                <div class="card" style="position:sticky;top:24px">
+                    <div class="card-title"><h3>@(credential.Id == 0 ? "Ny licens/utbildning" : "Redigera")</h3>
+                        <button class="btn btn-dark btn-xs" @onclick="() => credential = null"><Icon Name="x" Size="14" /></button></div>
+                    <div class="field"><label>Namn</label><input class="input" placeholder="t.ex. PT-licens" @bind="credential.Title" /></div>
+                    <div class="form-row">
+                        <div class="field"><label>Utfärdare</label><input class="input" placeholder="t.ex. Active Sweden" @bind="credential.Issuer" /></div>
+                        <div class="field"><label>År (valfritt)</label><input class="input" type="number" min="1950" max="2100" @bind="credential.Year" /></div>
+                    </div>
+                    <div class="field"><label>Kort beskrivning (valfritt)</label><textarea class="input" rows="3" @bind="credential.Description"></textarea></div>
+                    <div class="field"><label>Länk till intyg eller utfärdare (valfritt)</label><input class="input" placeholder="https://…" @bind="credential.Url" /></div>
+                    <button class="btn btn-primary mt-8" style="width:100%" disabled="@string.IsNullOrWhiteSpace(credential.Title)" @onclick="SaveCredentialAsync">Spara</button>
+                    @if (credential.Id != 0)
+                    {
+                        @if (confirmDelete == $"c{credential.Id}")
+                        {
+                            <div class="row mt-8">
+                                <span class="small grow">Ta bort "@credential.Title" för gott?</span>
+                                <button class="btn btn-dark btn-xs" @onclick="() => confirmDelete = null">Avbryt</button>
+                                <button class="btn btn-ghost btn-xs" style="color:var(--bad)" @onclick="DeleteCredentialAsync">Ta bort</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button class="btn btn-dark btn-sm mt-8" style="width:100%" @onclick='() => confirmDelete = $"c{credential.Id}"'>Ta bort…</button>
+                        }
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="card empty">Lägg till licenser, certifieringar och utbildningar.</div>
+            }
+        </div>
+        break;
+
     case "priser":
         <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start">
             <div class="card">
@@ -262,7 +325,7 @@
 
     private static readonly (string Key, string Label)[] Sections =
     [
-        ("hemsida", "Hemsidan"), ("priser", "Priser & paket"), ("omdomen", "Omdömen"), ("appen", "Meddelanden i appen"),
+        ("hemsida", "Hemsidan"), ("licenser", "Licenser & utbildning"), ("priser", "Priser & paket"), ("omdomen", "Omdömen"), ("appen", "Meddelanden i appen"),
     ];
 
     private string Current => Sections.Any(s => s.Key == Section) ? Section! : "hemsida";
@@ -273,6 +336,8 @@
     private List<ServicePackage> packages = [];
     private List<Testimonial> testimonials = [];
     private List<Announcement> announcements = [];
+    private List<Credential> credentials = [];
+    private Credential? credential;
 
     private ServicePackage? package;
     private Testimonial? testimonial;
@@ -287,6 +352,7 @@
         packages = await Content.GetPackagesAsync(visibleOnly: false);
         testimonials = await Content.GetTestimonialsAsync(publishedOnly: false);
         announcements = await Content.GetAnnouncementsAsync();
+        credentials = await Content.GetCredentialsAsync();
     }
 
     private async Task Done(string? err, string ok)
@@ -300,10 +366,29 @@
     // ---- Hemsidan ----
     private async Task SaveSettingsAsync()
     {
-        if (string.IsNullOrWhiteSpace(settings.ContactEmail)) { error = "Ange en mejladress."; return; }
-        await Content.SaveSettingsAsync(settings);
-        await Done(null, "Hemsidan är uppdaterad.");
+        await Done(await Content.SaveSettingsAsync(settings), "Hemsidan är uppdaterad.");
     }
+
+    // ---- Licenser & utbildning ----
+    private void NewCredential() { error = null; credential = new Credential(); }
+    private void EditCredential(Credential c)
+    {
+        error = null; confirmDelete = null;
+        credential = new Credential { Id = c.Id, Title = c.Title, Issuer = c.Issuer, Year = c.Year, Description = c.Description, Url = c.Url, SortOrder = c.SortOrder };
+    }
+    private async Task SaveCredentialAsync()
+    {
+        var err = await Content.SaveCredentialAsync(credential!);
+        if (err is null) credential = null;
+        await Done(err, "Sparat – visas på sidan Om mig.");
+    }
+    private async Task DeleteCredentialAsync()
+    {
+        await Content.DeleteCredentialAsync(credential!.Id);
+        credential = null;
+        await Done(null, "Borttaget.");
+    }
+    private async Task MoveCredentialAsync(int id, int dir) { await Content.MoveCredentialAsync(id, dir); credentials = await Content.GetCredentialsAsync(); }
 
     // ---- Paket ----
     private void NewPackage() { error = null; package = new ServicePackage(); }

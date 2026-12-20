@@ -19,16 +19,22 @@ public class SiteContentService(IDbContextFactory<AppDbContext> factory)
         return await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == 1) ?? SiteContentDefaults.Settings();
     }
 
-    public async Task SaveSettingsAsync(SiteSettings s)
+    /// <summary>Sparar hemsidans texter. Returnerar felmeddelande vid ogiltiga värden.</summary>
+    public async Task<string?> SaveSettingsAsync(SiteSettings s)
     {
+        Trim(s);
+        if (s.ContactEmail.Length == 0) return "Ange en mejladress.";
+        if (!IsWebUrl(s.InstagramUrl)) return "Instagram-länken måste börja med https://";
+        if (!IsWebUrl(s.AboutImageUrl)) return "Bildlänken måste börja med https://";
+
         await using var db = await factory.CreateDbContextAsync();
         s.Id = 1;
         s.UpdatedAt = DateTime.UtcNow;
-        Trim(s);
         var existing = await db.SiteSettings.FindAsync(1);
         if (existing is null) db.SiteSettings.Add(s);
         else db.Entry(existing).CurrentValues.SetValues(s);
         await db.SaveChangesAsync();
+        return null;
     }
 
     // ---------- Priser & paket ----------
@@ -142,6 +148,57 @@ public class SiteContentService(IDbContextFactory<AppDbContext> factory)
         }
     }
 
+    // ---------- Licenser & utbildning (sidan "Om mig") ----------
+
+    public async Task<List<Credential>> GetCredentialsAsync()
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Credentials.AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToListAsync();
+    }
+
+    public async Task<string?> SaveCredentialAsync(Credential c)
+    {
+        c.Title = (c.Title ?? "").Trim();
+        c.Issuer = (c.Issuer ?? "").Trim();
+        if (c.Title.Length == 0) return "Ange vad licensen/utbildningen heter.";
+        if (c.Year is < 1950 or > 2100) return "Ange ett rimligt årtal.";
+        c.Description = string.IsNullOrWhiteSpace(c.Description) ? null : c.Description.Trim();
+        c.Url = string.IsNullOrWhiteSpace(c.Url) ? null : c.Url.Trim();
+        if (!IsWebUrl(c.Url)) return "Länken måste börja med https://";
+
+        await using var db = await factory.CreateDbContextAsync();
+        if (c.Id == 0)
+        {
+            c.SortOrder = (await db.Credentials.MaxAsync(x => (int?)x.SortOrder) ?? -1) + 1;
+            db.Credentials.Add(c);
+        }
+        else
+        {
+            var tracked = await db.Credentials.FindAsync(c.Id);
+            if (tracked is null) return "Posten finns inte längre.";
+            db.Entry(tracked).CurrentValues.SetValues(c);
+        }
+        await db.SaveChangesAsync();
+        return null;
+    }
+
+    public async Task DeleteCredentialAsync(int id)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        await db.Credentials.Where(c => c.Id == id).ExecuteDeleteAsync();
+    }
+
+    public async Task MoveCredentialAsync(int id, int direction)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var items = await db.Credentials.OrderBy(c => c.SortOrder).ThenBy(c => c.Id).ToListAsync();
+        if (Swap(items, items.FindIndex(c => c.Id == id), direction))
+        {
+            for (var n = 0; n < items.Count; n++) items[n].SortOrder = n;
+            await db.SaveChangesAsync();
+        }
+    }
+
     // ---------- Meddelanden till klienter (appen) ----------
 
     public async Task<List<Announcement>> GetAnnouncementsAsync()
@@ -215,6 +272,10 @@ public class SiteContentService(IDbContextFactory<AppDbContext> factory)
         s.InstagramUrl = string.IsNullOrWhiteSpace(s.InstagramUrl) ? null : s.InstagramUrl.Trim();
         s.AboutImageUrl = string.IsNullOrWhiteSpace(s.AboutImageUrl) ? null : s.AboutImageUrl.Trim();
     }
+
+    /// <summary>Tom, eller en absolut http/https-adress (inga javascript:-länkar i href).</summary>
+    public static bool IsWebUrl(string? url) =>
+        url is null || (Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp));
 
     /// <summary>Byter plats på element i och i+direction. Returnerar false om det inte går.</summary>
     private static bool Swap<T>(List<T> items, int i, int direction)

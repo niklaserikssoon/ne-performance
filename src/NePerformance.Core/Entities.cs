@@ -274,3 +274,18 @@ public class Announcement
     /// <summary>Döljs automatiskt efter detta datum (valfritt).</summary>
     public DateTime? ExpiresAt { get; set; }
 }
+
+/// <summary>Licens, certifiering eller utbildning som visas på sidan "Om mig".</summary>
+public class Credential
+{
+    public int Id { get; set; }
+    /// <summary>T.ex. "PT-licens".</summary>
+    public string Title { get; set; } = "";
+    /// <summary>Utfärdare, t.ex. "Active Sweden".</summary>
+    public string Issuer { get; set; } = "";
+    public int? Year { get; set; }
+    public string? Description { get; set; }
+    /// <summary>Länk till intyg/diplom eller utfärdarens sida (valfritt).</summary>
+    public string? Url { get; set; }
+    public int SortOrder { get; set; }
+}

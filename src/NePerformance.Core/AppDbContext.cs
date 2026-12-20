@@ -24,6 +24,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<ServicePackage> ServicePackages => Set<ServicePackage>();
     public DbSet<Testimonial> Testimonials => Set<Testimonial>();
     public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<Credential> Credentials => Set<Credential>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -33,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         b.Entity<ServicePackage>(e => e.Property(x => x.Name).HasMaxLength(100));
         b.Entity<Testimonial>(e => e.Property(x => x.Name).HasMaxLength(100));
         b.Entity<Announcement>(e => e.Property(x => x.Title).HasMaxLength(150));
+        b.Entity<Credential>(e => { e.Property(x => x.Title).HasMaxLength(150); e.Property(x => x.Issuer).HasMaxLength(150); });
 
         b.Entity<AppUser>(e =>
         {
