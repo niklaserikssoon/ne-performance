@@ -15,7 +15,7 @@ public class AuthService(ApiClient api)
         {
             var json = await SecureStorage.Default.GetAsync(Key);
             if (json is null) return false;
-            var auth = JsonSerializer.Deserialize<AuthResponse>(json);
+            var auth = JsonSerializer.Deserialize(json, AppJsonContext.Default.AuthResponse);
             if (auth is null || auth.ExpiresAtUtc < DateTime.UtcNow) return false;
             api.SetToken(auth.Token);
             User = auth.User;
@@ -31,11 +31,9 @@ public class AuthService(ApiClient api)
     public async Task LoginAsync(string email, string password)
     {
         var auth = await api.LoginAsync(email.Trim(), password) ?? throw new ApiException("Inloggningen misslyckades.");
-        if (auth.User.Role != Roles.Client)
-            throw new ApiException("Appen är för klienter. Som coach använder du coachportalen på webben.");
         api.SetToken(auth.Token);
         User = auth.User;
-        await SecureStorage.Default.SetAsync(Key, JsonSerializer.Serialize(auth));
+        await SecureStorage.Default.SetAsync(Key, JsonSerializer.Serialize(auth, AppJsonContext.Default.AuthResponse));
     }
 
     public void Logout()

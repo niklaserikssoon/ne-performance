@@ -114,6 +114,12 @@ public partial class ProfileViewModel(AuthService auth, ApiClient api) : BaseVie
     public string Email => auth.User?.Email ?? "";
     public string Initials => auth.User?.Initials ?? "";
     public string Server => api.BaseUrl;
+    public bool IsCoach => auth.User?.Role == Roles.Coach;
+    public bool IsClient => auth.User is not null && !IsCoach;
+
+    [RelayCommand]
+    private Task OpenCoachPortalAsync() => CoachPortal.OpenAsync();
+
     public string Version => $"Version {AppInfo.Current.VersionString}";
 
     /// <summary>Paket, priser och kontakt – styrs av coachen i adminpanelen.</summary>

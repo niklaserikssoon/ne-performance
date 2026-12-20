@@ -16,7 +16,8 @@
             </BoxView.Background>
         </BoxView>
 
-        <VerticalStackLayout Padding="28,90,28,0" Spacing="10">
+        <ScrollView>
+        <VerticalStackLayout Padding="28,90,28,24" Spacing="10">
             <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
                 <Border BackgroundColor="{StaticResource Accent}" StrokeThickness="0" StrokeShape="RoundRectangle 10" WidthRequest="34" HeightRequest="34">
                     <Label Text="NE" TextColor="{StaticResource AccentInk}" FontFamily="OpenSansSemibold" FontSize="13" HorizontalOptions="Center" VerticalOptions="Center" />
@@ -37,15 +38,29 @@
 
             <Label Text="{Binding Error}" TextColor="{StaticResource Bad}" FontSize="13" IsVisible="{Binding Error, Converter={StaticResource HasValue}}" />
 
+            <!-- Felrapport från förra körningen (om appen kraschade) -->
+            <Border Style="{StaticResource Card}" Stroke="{StaticResource Bad}" StrokeThickness="1" Padding="14"
+                    IsVisible="{Binding LastCrash, Converter={StaticResource HasValue}}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Appen stängdes av ett fel förra gången" FontFamily="OpenSansSemibold" TextColor="{StaticResource Bad}" />
+                    <Label Text="{Binding LastCrash}" FontSize="11" Style="{StaticResource Dim}" MaxLines="6" LineBreakMode="TailTruncation" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button Text="Kopiera felrapport" Style="{StaticResource SmallButton}" Command="{Binding CopyCrashCommand}" />
+                        <Button Grid.Column="1" Text="Dölj" Style="{StaticResource GhostButton}" Command="{Binding ClearCrashCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
             <Border Style="{StaticResource InputBox}" IsVisible="{Binding ShowServer}">
                 <Entry Placeholder="Server, t.ex. http://192.168.1.10:5225" Keyboard="Url" Text="{Binding ServerUrl}" FontSize="13" />
             </Border>
         </VerticalStackLayout>
+        </ScrollView>
 
         <VerticalStackLayout Grid.Row="1" Padding="28,0,28,36" Spacing="14">
             <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
             <Button Text="Logga in" Command="{Binding LoginCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource Not}}" />
-            <Label Text="Konton skapas via inbjudan från din coach." Style="{StaticResource Dim}" HorizontalOptions="Center" />
+            <Label Text="Klienter får konto via inbjudan från sin coach. Som coach loggar du in med samma konto som på webben." Style="{StaticResource Dim}" HorizontalTextAlignment="Center" />
             <Label Text="Serverinställningar" Style="{StaticResource Dim}" HorizontalOptions="Center" TextDecorations="Underline">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding ToggleServerCommand}" />

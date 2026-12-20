@@ -24,12 +24,21 @@
                     </Grid>
                 </Border>
 
-                <!-- Kontakt med coachen -->
-                <Label Text="Din coach" Style="{StaticResource H2}" Margin="0,8,0,0" IsVisible="{Binding Info, Converter={StaticResource HasValue}}" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding Info, Converter={StaticResource HasValue}}">
-                    <Button Text="Mejla" Style="{StaticResource DarkButton}" Command="{Binding EmailCoachCommand}" />
-                    <Button Grid.Column="1" Text="Ring" Style="{StaticResource DarkButton}" Command="{Binding CallCoachCommand}" IsEnabled="{Binding HasPhone}" />
-                </Grid>
+                <!-- Coach: klienthantering och admin finns på webben -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsCoach}">
+                    <Label Text="Coach" Style="{StaticResource H2}" Margin="0,8,0,0" />
+                    <Label Text="I appen tränar du som vanligt. Klienter, program, inbjudningar och admin sköter du i coachportalen." Style="{StaticResource Muted}" />
+                    <Button Text="Öppna coachportalen" Command="{Binding OpenCoachPortalCommand}" />
+                </VerticalStackLayout>
+
+                <!-- Klient: kontakt med coachen -->
+                <VerticalStackLayout Spacing="10" IsVisible="{Binding IsClient}">
+                    <Label Text="Din coach" Style="{StaticResource H2}" Margin="0,8,0,0" IsVisible="{Binding Info, Converter={StaticResource HasValue}}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding Info, Converter={StaticResource HasValue}}">
+                        <Button Text="Mejla" Style="{StaticResource DarkButton}" Command="{Binding EmailCoachCommand}" />
+                        <Button Grid.Column="1" Text="Ring" Style="{StaticResource DarkButton}" Command="{Binding CallCoachCommand}" IsEnabled="{Binding HasPhone}" />
+                    </Grid>
+                </VerticalStackLayout>
 
                 <!-- Paket & priser (Admin → Priser & paket) -->
                 <Label Text="Tjänster &amp; priser" Style="{StaticResource H2}" Margin="0,8,0,0" IsVisible="{Binding HasPackages}" />
