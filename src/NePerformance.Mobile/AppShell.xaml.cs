@@ -28,6 +28,10 @@ public partial class AppShell : Shell
         base.OnAppearing();
         if (started) return;
         started = true;
-        if (await auth.TryRestoreAsync()) await GoToAsync("//main/home");
+        try
+        {
+            if (await auth.TryRestoreAsync()) await GoToAsync("//main/home");
+        }
+        catch (Exception ex) { CrashLog.Save(ex, "Start"); }
     }
 }

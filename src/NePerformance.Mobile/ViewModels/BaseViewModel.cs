@@ -22,7 +22,7 @@ public abstract partial class BaseViewModel : ObservableObject
             await action();
         }
         catch (ApiException ex) { Error = ex.Message; }
-        catch (Exception ex) { Error = "Något gick fel: " + ex.Message; }
+        catch (Exception ex) { Error = "Något gick fel: " + ex.Message; CrashLog.Save(ex, GetType().Name); }
         finally { if (showBusy) IsBusy = false; }
     }
 

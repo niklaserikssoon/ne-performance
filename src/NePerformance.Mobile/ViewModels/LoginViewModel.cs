@@ -11,6 +11,20 @@ public partial class LoginViewModel(AuthService auth, ApiClient api) : BaseViewM
     [ObservableProperty] public partial bool ShowServer { get; set; }
     [ObservableProperty] public partial string ServerUrl { get; set; } = api.BaseUrl;
 
+    /// <summary>Fel från förra körningen (om appen kraschade) – visas så att det kan skickas till utvecklaren.</summary>
+    [ObservableProperty] public partial string? LastCrash { get; set; } = CrashLog.Read();
+
+    [RelayCommand]
+    private async Task CopyCrashAsync()
+    {
+        if (LastCrash is null) return;
+        await Clipboard.Default.SetTextAsync(LastCrash);
+        await AlertAsync("Kopierat", "Felrapporten är kopierad – klistra in den i ett meddelande.");
+    }
+
+    [RelayCommand]
+    private void ClearCrash() { CrashLog.Clear(); LastCrash = null; }
+
     [RelayCommand]
     private void ToggleServer() => ShowServer = !ShowServer;
 

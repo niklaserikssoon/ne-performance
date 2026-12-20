@@ -14,7 +14,12 @@ public class ApiException(string message, HttpStatusCode? status = null) : Excep
 /// <summary>Typad klient mot NePerformance.Api. Samma DTO:er (NePerformance.Shared) som backend.</summary>
 public class ApiClient
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    // Källgenererad metadata först (AOT-säkert på iOS), reflektion bara som reserv.
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        TypeInfoResolver = System.Text.Json.Serialization.Metadata.JsonTypeInfoResolver.Combine(
+            AppJsonContext.Default, new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver()),
+    };
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(20) };
     private string? token;
 
@@ -47,7 +52,9 @@ public class ApiClient
     {
         using var req = new HttpRequestMessage(method, BaseUrl + path);
         if (token is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        if (body is not null) req.Content = JsonContent.Create(body, options: Json);
+        // Serialisera direkt i vår kod (inte lat i iOS nätverkstråd, där ett fel kraschar appen).
+        if (body is not null)
+            req.Content = new StringContent(JsonSerializer.Serialize(body, body.GetType(), Json), System.Text.Encoding.UTF8, "application/json");
 
         HttpResponseMessage res;
         try { res = await http.SendAsync(req); }
@@ -71,7 +78,8 @@ public class ApiClient
                 }, res.StatusCode);
             }
             if (res.StatusCode == HttpStatusCode.NoContent || typeof(T) == typeof(object)) return default;
-            return await res.Content.ReadFromJsonAsync<T>(Json);
+            var json = await res.Content.ReadAsStringAsync();
+            return string.IsNullOrWhiteSpace(json) ? default : JsonSerializer.Deserialize<T>(json, Json);
         }
     }
 
