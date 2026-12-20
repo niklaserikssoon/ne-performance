@@ -25,19 +25,30 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Välj senaste Xcode
+      # .NET for iOS 26.5 kräver Xcode 26.5. Välj den om den finns, annars senaste 26.x
+      # (då stängs den strikta versionskontrollen av – samma huvudversion av SDK:t).
+      - name: Välj Xcode som matchar .NET for iOS
         run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Tillgängliga: $(ls -d /Applications/Xcode_*.app | xargs -n1 basename | tr '\n' ' ')"
+          XCODE=$(ls -d /Applications/Xcode_26.5*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            XCODE=$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)
+            echo "XCODE_FLAGS=-p:ValidateXcodeVersion=false" >> $GITHUB_ENV
+          fi
           echo "Använder $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
       - uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.401'
 
-      - name: Installera MAUI iOS-workload
-        run: dotnet workload install maui-ios
+      # Samma workload-versioner som på utvecklingsdatorn (låsta via rollback-fil)
+      - name: Installera MAUI iOS-workload (låst version)
+        run: |
+          dotnet workload config --update-mode manifests
+          dotnet workload install maui-ios --from-rollback-file .github/workload-rollback.json
+          dotnet workload list
 
       - name: Importera signeringscertifikat och profil
         env:
@@ -72,6 +83,7 @@ jobs:
             -p:CodesignKey="Apple Distribution" \
             -p:CodesignProvision="$PROFILE_NAME" \
             -p:ApplicationVersion=${{ github.run_number }} \
+            $XCODE_FLAGS \
             -o $RUNNER_TEMP/ipa
           ls -la $RUNNER_TEMP/ipa
 

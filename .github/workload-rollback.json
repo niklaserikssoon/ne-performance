@@ -1,0 +1,12 @@
+{
+  "microsoft.net.sdk.android": "36.1.69/10.0.100",
+  "microsoft.net.sdk.ios": "26.5.10301/10.0.100",
+  "microsoft.net.sdk.maccatalyst": "26.5.10301/10.0.100",
+  "microsoft.net.sdk.macos": "26.5.10301/10.0.100",
+  "microsoft.net.sdk.maui": "10.0.20/10.0.100",
+  "microsoft.net.sdk.tvos": "26.5.10301/10.0.100",
+  "microsoft.net.workload.mono.toolchain.current": "10.0.112/10.0.100",
+  "microsoft.net.workload.mono.toolchain.net9": "10.0.112/10.0.100",
+  "microsoft.net.workload.emscripten.current": "10.0.112/10.0.100",
+  "microsoft.net.workload.emscripten.net9": "10.0.112/10.0.100"
+}
