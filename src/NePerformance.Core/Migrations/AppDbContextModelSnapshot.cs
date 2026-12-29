@@ -557,6 +557,71 @@ namespace NePerformance.Core.Migrations
                     b.ToTable("Leads");
                 });
 
+            modelBuilder.Entity("NePerformance.Core.SavedWorkout", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.ToTable("SavedWorkouts");
+                });
+
+            modelBuilder.Entity("NePerformance.Core.SavedWorkoutExercise", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ExerciseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reps")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("SavedWorkoutId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Sets")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExerciseId");
+
+                    b.HasIndex("SavedWorkoutId");
+
+                    b.ToTable("SavedWorkoutExercises");
+                });
+
             modelBuilder.Entity("NePerformance.Core.ServicePackage", b =>
                 {
                     b.Property<int>("Id")
@@ -612,6 +677,17 @@ namespace NePerformance.Core.Migrations
 
                     b.Property<int>("Order")
                         .HasColumnType("int");
+
+                    b.Property<string>("TargetReps")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int?>("TargetSets")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("TargetWeightKg")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
 
                     b.Property<int>("WorkoutSessionId")
                         .HasColumnType("int");
@@ -873,6 +949,9 @@ namespace NePerformance.Core.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("SavedWorkoutId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("SharedWithCoach")
                         .HasColumnType("bit");
 
@@ -1033,6 +1112,32 @@ namespace NePerformance.Core.Migrations
                     b.Navigation("Coach");
                 });
 
+            modelBuilder.Entity("NePerformance.Core.SavedWorkout", b =>
+                {
+                    b.HasOne("NePerformance.Core.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NePerformance.Core.SavedWorkoutExercise", b =>
+                {
+                    b.HasOne("NePerformance.Core.Exercise", "Exercise")
+                        .WithMany()
+                        .HasForeignKey("ExerciseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NePerformance.Core.SavedWorkout", null)
+                        .WithMany("Exercises")
+                        .HasForeignKey("SavedWorkoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Exercise");
+                });
+
             modelBuilder.Entity("NePerformance.Core.SessionExtraExercise", b =>
                 {
                     b.HasOne("NePerformance.Core.Exercise", "Exercise")
@@ -1131,6 +1236,11 @@ namespace NePerformance.Core.Migrations
                         .IsRequired();
 
                     b.Navigation("Exercise");
+                });
+
+            modelBuilder.Entity("NePerformance.Core.SavedWorkout", b =>
+                {
+                    b.Navigation("Exercises");
                 });
 
             modelBuilder.Entity("NePerformance.Core.TrainingProgram", b =>

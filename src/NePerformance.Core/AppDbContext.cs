@@ -14,6 +14,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<WorkoutSession> WorkoutSessions => Set<WorkoutSession>();
     public DbSet<SessionExtraExercise> SessionExtraExercises => Set<SessionExtraExercise>();
     public DbSet<SetLog> SetLogs => Set<SetLog>();
+    public DbSet<SavedWorkout> SavedWorkouts => Set<SavedWorkout>();
+    public DbSet<SavedWorkoutExercise> SavedWorkoutExercises => Set<SavedWorkoutExercise>();
     public DbSet<BodyMeasurement> BodyMeasurements => Set<BodyMeasurement>();
     public DbSet<ClientGoal> ClientGoals => Set<ClientGoal>();
     public DbSet<CoachNote> CoachNotes => Set<CoachNote>();
@@ -76,6 +78,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasMany(x => x.Sets).WithOne(x => x.Session).HasForeignKey(x => x.WorkoutSessionId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.ExtraExercises).WithOne().HasForeignKey(x => x.WorkoutSessionId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.ClientId, x.StartedAt });
+        });
+
+        b.Entity<SessionExtraExercise>(e =>
+        {
+            e.Property(x => x.TargetWeightKg).HasPrecision(6, 2);
+            e.Property(x => x.TargetReps).HasMaxLength(20);
+        });
+
+        b.Entity<SavedWorkout>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Exercises).WithOne().HasForeignKey(x => x.SavedWorkoutId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.ClientId);
+        });
+
+        b.Entity<SavedWorkoutExercise>(e =>
+        {
+            e.Property(x => x.WeightKg).HasPrecision(6, 2);
+            e.Property(x => x.Reps).HasMaxLength(20);
         });
 
         b.Entity<SetLog>(e =>

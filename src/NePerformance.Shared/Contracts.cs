@@ -1,4 +1,4 @@
-namespace NePerformance.Shared;
+﻿namespace NePerformance.Shared;
 
 public static class Roles
 {
@@ -37,7 +37,8 @@ public record WorkoutExerciseDto(
 public record WorkoutDetailDto(int Id, string Name, string Focus, string? Notes, int EstimatedMinutes, List<WorkoutExerciseDto> Exercises);
 
 // ---------- Loggade pass ----------
-public record StartSessionRequest(int? WorkoutTemplateId, string? Name);
+/// <summary>Ange WorkoutTemplateId (PT-pass), SavedWorkoutId (eget sparat pass) eller bara Name (nytt eget pass).</summary>
+public record StartSessionRequest(int? WorkoutTemplateId, string? Name, int? SavedWorkoutId = null);
 public record LogSetRequest(int ExerciseId, int SetNumber, decimal WeightKg, int Reps, decimal? Rpe);
 public record CompleteSessionRequest(string? Notes);
 /// <summary>Ange ExerciseId för en befintlig övning, eller Name – nya namn sparas automatiskt i övningsbanken.</summary>
@@ -53,7 +54,12 @@ public record SessionExerciseDto(
 public record SessionDto(
     int Id, string Name, SessionKind Kind, SessionStatus Status,
     DateTime StartedAt, DateTime? CompletedAt, bool SharedWithCoach,
-    string? Notes, string? CoachComment, List<SessionExerciseDto> Exercises);
+    string? Notes, string? CoachComment, List<SessionExerciseDto> Exercises,
+    int? SavedWorkoutId = null);
+
+// ---------- Sparade pass (klientens egna favoriter) ----------
+public record SaveWorkoutRequest(string Name);
+public record SavedWorkoutDto(int Id, string Name, int ExerciseCount, string ExerciseNames, DateTime CreatedAt);
 
 public record SessionHistoryDto(int Id, string Name, SessionKind Kind, DateTime Date, int SetCount, decimal VolumeKg, bool SharedWithCoach, string? CoachComment);
 
