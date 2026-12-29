@@ -12,7 +12,7 @@ public partial class SetRowViewModel : ObservableObject
 {
     public required ExerciseCardViewModel Parent { get; init; }
     public int SetNumber { get; init; }
-    public string Previous { get; init; } = "–";
+    public string Previous { get; set; } = "–";
 
     [ObservableProperty] public partial int? LogId { get; set; }
     [ObservableProperty] public partial string Weight { get; set; } = "";
@@ -58,45 +58,81 @@ public partial class SessionViewModel(ApiClient api) : BaseViewModel, IQueryAttr
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        if (query.TryGetValue("id", out var v) && int.TryParse(v?.ToString(), out var id))
-            _ = RunAsync(async () => Bind(await api.GetSessionAsync(id)));
+        if (!query.TryGetValue("id", out var v) || !int.TryParse(v?.ToString(), out var id)) return;
+        query.Clear();
+        // iOS kan anropa detta igen när appen vaknar (t.ex. efter skärmlås). Är passet redan
+        // inläst ska det INTE laddas om – då skulle det som skrivits in men inte bockats av försvinna.
+        if (Session?.Id == id && Exercises.Count > 0) return;
+        _ = RunAsync(async () => Bind(await api.GetSessionAsync(id)));
     }
+
+    private bool binding;
 
     private void Bind(SessionDto? s)
     {
+        binding = true;
         Session = s;
         OnPropertyChanged(nameof(IsPrivate));
         OnPropertyChanged(nameof(KindText));
         Exercises.Clear();
-        if (s is null) return;
+        if (s is null) { binding = false; return; }
+
+        // Det som skrivits in tidigare under passet (sparat lokalt) går före förslagsvärdena.
+        var draft = s.Status == SessionStatus.InProgress ? SessionDraft.Load(s.Id) : [];
+        if (s.Status == SessionStatus.InProgress) SessionDraft.ActiveSessionId = s.Id;
 
         foreach (var e in s.Exercises)
         {
             var card = new ExerciseCardViewModel { Dto = e };
-            var count = Math.Max(Math.Max(e.TargetSets, e.Sets.Count), 1);
+            var draftSets = draft.Keys.Where(k => k.ExerciseId == e.ExerciseId).Select(k => k.SetNumber).DefaultIfEmpty(0).Max();
+            var count = Math.Max(Math.Max(Math.Max(e.TargetSets, e.Sets.Count), draftSets), 1);
             var targetReps = e.TargetReps.Split('-')[0].Trim();
             for (var n = 1; n <= count; n++)
             {
                 var logged = e.Sets.FirstOrDefault(x => x.SetNumber == n);
                 var prev = e.PreviousSets.FirstOrDefault(x => x.SetNumber == n) ?? e.PreviousSets.LastOrDefault();
                 var suggestedWeight = prev?.WeightKg ?? e.TargetWeightKg;
-                card.Sets.Add(new SetRowViewModel
+                var row = NewRow(card, n);
+                row.Previous = prev is null ? "–" : $"{prev.WeightKg.ToString("0.#", Sv)}×{prev.Reps}";
+                row.LogId = logged?.Id;
+                row.IsDone = logged is not null;
+                if (logged is null && draft.TryGetValue((e.ExerciseId, n), out var d))
                 {
-                    Parent = card,
-                    SetNumber = n,
-                    Previous = prev is null ? "–" : $"{prev.WeightKg.ToString("0.#", Sv)}×{prev.Reps}",
-                    LogId = logged?.Id,
-                    Weight = (logged?.WeightKg ?? suggestedWeight)?.ToString("0.##", Sv) ?? "",
-                    Reps = logged?.Reps.ToString() ?? (int.TryParse(targetReps, out _) ? targetReps : ""),
-                    Rpe = logged?.Rpe?.ToString("0.#", Sv) ?? "",
-                    IsDone = logged is not null
-                });
+                    row.Weight = d.Weight; row.Reps = d.Reps; row.Rpe = d.Rpe;
+                }
+                else
+                {
+                    row.Weight = (logged?.WeightKg ?? suggestedWeight)?.ToString("0.##", Sv) ?? "";
+                    row.Reps = logged?.Reps.ToString() ?? (int.TryParse(targetReps, out _) ? targetReps : "");
+                    row.Rpe = logged?.Rpe?.ToString("0.#", Sv) ?? "";
+                }
+                card.Sets.Add(row);
             }
             card.UpdateProgress();
             Exercises.Add(card);
         }
+        binding = false;
+        SaveDraft();
         UpdateDone();
         StartClock();
+    }
+
+    private SetRowViewModel NewRow(ExerciseCardViewModel card, int setNumber)
+    {
+        var row = new SetRowViewModel { Parent = card, SetNumber = setNumber };
+        row.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(SetRowViewModel.Weight) or nameof(SetRowViewModel.Reps) or nameof(SetRowViewModel.Rpe))
+                SaveDraft();
+        };
+        return row;
+    }
+
+    /// <summary>Sparar alla rader lokalt direkt vid varje ändring – överlever skärmlås och att iOS stänger appen.</summary>
+    private void SaveDraft()
+    {
+        if (binding || Session is not { Status: SessionStatus.InProgress } s) return;
+        SessionDraft.Save(s.Id, Exercises.SelectMany(c => c.Sets.Select(r => (c.Dto.ExerciseId, r.SetNumber, r.Weight, r.Reps, r.Rpe))));
     }
 
     private void StartClock()
@@ -156,13 +192,13 @@ public partial class SessionViewModel(ApiClient api) : BaseViewModel, IQueryAttr
     private void AddSet(ExerciseCardViewModel card)
     {
         var last = card.Sets.LastOrDefault();
-        card.Sets.Add(new SetRowViewModel
-        {
-            Parent = card, SetNumber = (last?.SetNumber ?? 0) + 1,
-            Weight = last?.Weight ?? "", Reps = last?.Reps ?? ""
-        });
+        var row = NewRow(card, (last?.SetNumber ?? 0) + 1);
+        row.Weight = last?.Weight ?? "";
+        row.Reps = last?.Reps ?? "";
+        card.Sets.Add(row);
         card.UpdateProgress();
         UpdateDone();
+        SaveDraft();
     }
 
     // ---------- Vilotimer ----------
@@ -245,17 +281,36 @@ public partial class SessionViewModel(ApiClient api) : BaseViewModel, IQueryAttr
         var notes = await Shell.Current.DisplayPromptAsync("Bra jobbat! 💪", "Vill du lämna en kommentar till din coach? (valfritt)", "Avsluta pass", "Fortsätt träna", "Hur kändes passet?", 500);
         if (notes is null) return;
 
+        var session = Session;
+        var completed = false;
         await RunAsync(async () =>
         {
-            await api.CompleteSessionAsync(Session.Id, string.IsNullOrWhiteSpace(notes) ? null : notes);
+            await api.CompleteSessionAsync(session.Id, string.IsNullOrWhiteSpace(notes) ? null : notes);
+            completed = true;
             restTimer?.Stop(); clock?.Stop();
-            if (Session.Kind == SessionKind.Private)
+            SessionDraft.Clear(session.Id);
+            if (session.Kind == SessionKind.Private)
             {
                 var share = await Shell.Current.DisplayAlertAsync("Dela med coach?", "Det här är ett privat pass. Vill du dela det med din coach så att hen kan se resultatet och ge feedback?", "Dela", "Håll privat");
-                if (share) await api.ShareSessionAsync(Session.Id, true);
+                if (share) await api.ShareSessionAsync(session.Id, true);
             }
-            await Shell.Current.GoToAsync("//main/home");
         });
+        if (!completed) return;
+
+        // Gillade du passet? Spara det så att det går att köra igen (inte om det redan startades från ett sparat pass).
+        if (session.SavedWorkoutId is null)
+        {
+            var name = await Shell.Current.DisplayPromptAsync("Spara passet?",
+                "Gillade du passet? Spara det så kan du köra det igen.",
+                "Spara", "Nej tack", "Namn på passet", 100, initialValue: session.Name);
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                SavedWorkoutDto? saved = null;
+                await RunAsync(async () => saved = await api.SaveSessionAsync(session.Id, name));
+                if (saved is not null) await AlertAsync("Sparat ✓", $"\"{saved.Name}\" finns nu under Mina sparade pass i fliken Pass.");
+            }
+        }
+        await RunAsync(() => Shell.Current.GoToAsync("//main/home"));
     }
 
     public void Stop() { restTimer?.Stop(); clock?.Stop(); }

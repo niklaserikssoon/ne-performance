@@ -100,8 +100,14 @@ public class ApiClient
     public Task<List<PersonalRecordDto>?> GetRecordsAsync() => SendAsync<List<PersonalRecordDto>>(HttpMethod.Get, "/api/client/records");
     public Task<List<ExerciseDto>?> GetExercisesAsync() => SendAsync<List<ExerciseDto>>(HttpMethod.Get, "/api/client/exercises");
 
-    public Task<SessionDto?> StartSessionAsync(int? workoutId, string? name = null) =>
-        SendAsync<SessionDto>(HttpMethod.Post, "/api/client/sessions", new StartSessionRequest(workoutId, name));
+    public Task<SessionDto?> StartSessionAsync(int? workoutId, string? name = null, int? savedWorkoutId = null) =>
+        SendAsync<SessionDto>(HttpMethod.Post, "/api/client/sessions", new StartSessionRequest(workoutId, name, savedWorkoutId));
+
+    // ---- Sparade pass ----
+    public Task<SavedWorkoutDto?> SaveSessionAsync(int sessionId, string name) =>
+        SendAsync<SavedWorkoutDto>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/save", new SaveWorkoutRequest(name));
+    public Task<List<SavedWorkoutDto>?> GetSavedWorkoutsAsync() => SendAsync<List<SavedWorkoutDto>>(HttpMethod.Get, "/api/client/saved-workouts");
+    public Task DeleteSavedWorkoutAsync(int id) => SendAsync<object>(HttpMethod.Delete, $"/api/client/saved-workouts/{id}");
     public Task<SessionDto?> GetSessionAsync(int id) => SendAsync<SessionDto>(HttpMethod.Get, $"/api/client/sessions/{id}");
     public Task<SetLogDto?> LogSetAsync(int sessionId, LogSetRequest req) =>
         SendAsync<SetLogDto>(HttpMethod.Post, $"/api/client/sessions/{sessionId}/sets", req);

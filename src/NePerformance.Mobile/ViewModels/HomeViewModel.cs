@@ -51,8 +51,29 @@ public partial class HomeViewModel(ApiClient api) : BaseViewModel
     [RelayCommand]
     public Task LoadAsync() => RunAsync(LoadAllAsync);
 
+    /// <summary>Pågående pass (t.ex. om iOS stängde appen mitt i passet) – visas som "Fortsätt pass".</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasActiveSession))] public partial SessionDto? ActiveSession { get; set; }
+    public bool HasActiveSession => ActiveSession is not null;
+
+    [RelayCommand]
+    private Task ResumeAsync() =>
+        ActiveSession is { } s ? Shell.Current.GoToAsync($"session?id={s.Id}") : Task.CompletedTask;
+
     private async Task LoadAllAsync()
     {
+        try
+        {
+            ActiveSession = null;
+            if (SessionDraft.ActiveSessionId is int id)
+            {
+                var s = await api.GetSessionAsync(id);
+                if (s is { Status: SessionStatus.InProgress } && s.StartedAt > DateTime.UtcNow.AddHours(-12)) ActiveSession = s;
+                else SessionDraft.Clear(id);
+            }
+        }
+        catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound) { SessionDraft.ActiveSessionId = null; }
+        catch { /* inte kritiskt för startsidan */ }
+
         Data = await api.GetDashboardAsync();
         // Meddelanden är ett tillägg – ett fel här ska inte stoppa startsidan.
         try { Announcements = (await api.GetInfoAsync())?.Announcements ?? []; } catch { }

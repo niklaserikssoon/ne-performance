@@ -112,6 +112,8 @@ public class WorkoutSession
     public List<SetLog> Sets { get; set; } = [];
     /// <summary>Extra övningar som klienten lagt till (privata pass).</summary>
     public List<SessionExtraExercise> ExtraExercises { get; set; } = [];
+    /// <summary>Det sparade passet som passet startades från (om något).</summary>
+    public int? SavedWorkoutId { get; set; }
 }
 
 public class SessionExtraExercise
@@ -121,6 +123,32 @@ public class SessionExtraExercise
     public int ExerciseId { get; set; }
     public Exercise? Exercise { get; set; }
     public int Order { get; set; }
+    /// <summary>Mål från ett sparat pass. Null = standard (3 × 8-12).</summary>
+    public int? TargetSets { get; set; }
+    public string? TargetReps { get; set; }
+    public decimal? TargetWeightKg { get; set; }
+}
+
+/// <summary>Ett pass som klienten gillade och sparade för att kunna köra igen.</summary>
+public class SavedWorkout
+{
+    public int Id { get; set; }
+    public string ClientId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public List<SavedWorkoutExercise> Exercises { get; set; } = [];
+}
+
+public class SavedWorkoutExercise
+{
+    public int Id { get; set; }
+    public int SavedWorkoutId { get; set; }
+    public int ExerciseId { get; set; }
+    public Exercise? Exercise { get; set; }
+    public int Order { get; set; }
+    public int Sets { get; set; } = 3;
+    public string Reps { get; set; } = "8-12";
+    public decimal? WeightKg { get; set; }
 }
 
 public class SetLog

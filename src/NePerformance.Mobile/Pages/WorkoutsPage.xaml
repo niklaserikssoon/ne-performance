@@ -61,6 +61,31 @@
                 <Border Style="{StaticResource Card}" IsVisible="{Binding NoProgram}">
                     <Label Text="Din coach har inte tilldelat något program ännu. Du kan fortfarande logga egna pass." Style="{StaticResource Muted}" HorizontalTextAlignment="Center" />
                 </Border>
+
+                <!-- Mina sparade pass -->
+                <Label Text="Mina sparade pass" Style="{StaticResource H2}" Margin="0,10,0,0" IsVisible="{Binding HasSaved}" />
+                <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Saved}" IsVisible="{Binding HasSaved}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="dto:SavedWorkoutDto">
+                            <Border Style="{StaticResource Card}" Padding="18">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding BindingContext.StartSavedCommand, Source={x:Reference Root}, x:DataType=ContentPage}" CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout VerticalOptions="Center" Spacing="2">
+                                        <Label Text="{Binding Name}" FontSize="17" />
+                                        <Label Text="{Binding ExerciseNames}" Style="{StaticResource Muted}" MaxLines="2" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Ta bort" Style="{StaticResource SmallButton}" BackgroundColor="Transparent" TextColor="{StaticResource Bad}" VerticalOptions="Center"
+                                            Command="{Binding BindingContext.DeleteSavedCommand, Source={x:Reference Root}, x:DataType=ContentPage}" CommandParameter="{Binding .}" />
+                                    <Border Grid.Column="2" WidthRequest="40" HeightRequest="40" StrokeShape="RoundRectangle 20" BackgroundColor="{StaticResource Accent}" StrokeThickness="0" VerticalOptions="Center">
+                                        <Image Source="ic_play.png" WidthRequest="18" HeightRequest="18" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
             </VerticalStackLayout>
         </ScrollView>
 

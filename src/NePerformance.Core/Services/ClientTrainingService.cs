@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using NePerformance.Shared;
 
 namespace NePerformance.Core.Services;
@@ -68,9 +68,11 @@ public class ClientTrainingService(AppDbContext db, ExerciseService exerciseBank
 
     public async Task<SessionDto> StartSessionAsync(string clientId, StartSessionRequest req)
     {
-        // Återuppta ett redan påbörjat pass för samma mall
+        // Återuppta ett redan påbörjat pass för samma mall / samma sparade pass
+        var savedId = req.WorkoutTemplateId is null ? req.SavedWorkoutId : null;
         var existing = await db.WorkoutSessions.FirstOrDefaultAsync(s =>
             s.ClientId == clientId && s.CompletedAt == null && s.WorkoutTemplateId == req.WorkoutTemplateId
+            && s.SavedWorkoutId == savedId
             && s.StartedAt > DateTime.UtcNow.AddHours(-12));
         if (existing is not null) return (await GetSessionAsync(clientId, existing.Id))!;
 
@@ -83,6 +85,20 @@ public class ClientTrainingService(AppDbContext db, ExerciseService exerciseBank
             session.WorkoutTemplateId = tid;
             session.Name = template.Name;
             session.Kind = SessionKind.PT;
+        }
+        else if (savedId is int sid)
+        {
+            var saved = await db.SavedWorkouts.Include(w => w.Exercises)
+                .FirstOrDefaultAsync(w => w.Id == sid && w.ClientId == clientId)
+                ?? throw new InvalidOperationException("Det sparade passet finns inte längre.");
+            session.SavedWorkoutId = sid;
+            session.Name = saved.Name;
+            session.Kind = SessionKind.Private;
+            session.ExtraExercises = saved.Exercises.OrderBy(e => e.Order).Select((e, i) => new SessionExtraExercise
+            {
+                ExerciseId = e.ExerciseId, Order = i,
+                TargetSets = e.Sets, TargetReps = e.Reps, TargetWeightKg = e.WeightKg
+            }).ToList();
         }
         else
         {
@@ -127,11 +143,13 @@ public class ClientTrainingService(AppDbContext db, ExerciseService exerciseBank
         foreach (var id in extraIds)
         {
             var ex = exerciseInfo[id];
-            list.Add(new SessionExerciseDto(id, ex.Name, ex.MuscleGroup, ex.ImageUrl, 3, "8-12", null, 90, null, SetsFor(id), PrevFor(id)));
+            var target = s.ExtraExercises.FirstOrDefault(e => e.ExerciseId == id);
+            list.Add(new SessionExerciseDto(id, ex.Name, ex.MuscleGroup, ex.ImageUrl,
+                target?.TargetSets ?? 3, target?.TargetReps ?? "8-12", target?.TargetWeightKg, 90, null, SetsFor(id), PrevFor(id)));
         }
 
         var status = s.CompletedAt is null ? SessionStatus.InProgress : SessionStatus.Completed;
-        return new SessionDto(s.Id, s.Name, s.Kind, status, s.StartedAt, s.CompletedAt, s.SharedWithCoach, s.Notes, s.CoachComment, list);
+        return new SessionDto(s.Id, s.Name, s.Kind, status, s.StartedAt, s.CompletedAt, s.SharedWithCoach, s.Notes, s.CoachComment, list, s.SavedWorkoutId);
     }
 
     public static SetLogDto ToDto(SetLog x) => new(x.Id, x.ExerciseId, x.SetNumber, x.WeightKg, x.Reps, x.Rpe);
@@ -205,6 +223,65 @@ public class ClientTrainingService(AppDbContext db, ExerciseService exerciseBank
         var session = await db.WorkoutSessions.FirstOrDefaultAsync(s => s.Id == sessionId && s.ClientId == clientId);
         if (session is null || session.Kind == SessionKind.PT) return false;
         session.SharedWithCoach = shared;
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    // ---------------- Sparade pass ----------------
+
+    /// <summary>
+    /// Sparar ett pass som klienten gillade. Övningarna tas i samma ordning som i passet,
+    /// med antal set, reps och tyngsta vikt från det som faktiskt loggades.
+    /// </summary>
+    public async Task<SavedWorkoutDto?> SaveSessionAsWorkoutAsync(string clientId, int sessionId, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Ge passet ett namn.");
+        var dto = await GetSessionAsync(clientId, sessionId);
+        if (dto is null) return null;
+
+        var exercises = dto.Exercises.Where(e => e.Sets.Count > 0).Select((e, i) => new SavedWorkoutExercise
+        {
+            ExerciseId = e.ExerciseId,
+            Order = i,
+            Sets = e.Sets.Count,
+            Reps = RepsText(e.Sets.Select(x => x.Reps).ToList()),
+            WeightKg = e.Sets.Max(x => x.WeightKg) is > 0 and var w ? w : null
+        }).ToList();
+        if (exercises.Count == 0) throw new ArgumentException("Passet har inga loggade set att spara.");
+
+        var saved = new SavedWorkout { ClientId = clientId, Name = name.Trim()[..Math.Min(name.Trim().Length, 100)], Exercises = exercises };
+        db.SavedWorkouts.Add(saved);
+        await db.SaveChangesAsync();
+        return new SavedWorkoutDto(saved.Id, saved.Name, exercises.Count,
+            string.Join(", ", dto.Exercises.Where(e => e.Sets.Count > 0).Select(e => e.Name)), saved.CreatedAt);
+    }
+
+    /// <summary>"10" om alla set hade samma reps, annars spannet, t.ex. "8-10".</summary>
+    private static string RepsText(List<int> reps)
+    {
+        var (min, max) = (reps.Min(), reps.Max());
+        return min == max ? min.ToString() : $"{min}-{max}";
+    }
+
+    public async Task<List<SavedWorkoutDto>> GetSavedWorkoutsAsync(string clientId)
+    {
+        var list = await db.SavedWorkouts
+            .Where(w => w.ClientId == clientId)
+            .OrderByDescending(w => w.CreatedAt)
+            .Select(w => new
+            {
+                w.Id, w.Name, w.CreatedAt,
+                Names = w.Exercises.OrderBy(e => e.Order).Select(e => e.Exercise!.Name).ToList()
+            })
+            .ToListAsync();
+        return list.Select(w => new SavedWorkoutDto(w.Id, w.Name, w.Names.Count, string.Join(", ", w.Names), w.CreatedAt)).ToList();
+    }
+
+    public async Task<bool> DeleteSavedWorkoutAsync(string clientId, int id)
+    {
+        var w = await db.SavedWorkouts.FirstOrDefaultAsync(x => x.Id == id && x.ClientId == clientId);
+        if (w is null) return false;
+        db.SavedWorkouts.Remove(w);
         await db.SaveChangesAsync();
         return true;
     }

@@ -145,6 +145,18 @@ client.MapPost("/sessions/{id:int}/exercises", async (int id, AddExerciseToSessi
 client.MapPost("/sessions/{id:int}/complete", async (int id, CompleteSessionRequest req, HttpContext http, ClientTrainingService svc) =>
     await svc.CompleteSessionAsync(Uid(http), id, req.Notes) is { } s ? Results.Ok(s) : Results.NotFound());
 
+// Sparade pass: klienten sparar ett pass den gillade och kan starta det igen.
+client.MapPost("/sessions/{id:int}/save", async (int id, SaveWorkoutRequest req, HttpContext http, ClientTrainingService svc) =>
+{
+    try { return await svc.SaveSessionAsWorkoutAsync(Uid(http), id, req.Name) is { } w ? Results.Ok(w) : Results.NotFound(); }
+    catch (ArgumentException ex) { return Results.BadRequest(ex.Message); }
+});
+
+client.MapGet("/saved-workouts", (HttpContext http, ClientTrainingService svc) => svc.GetSavedWorkoutsAsync(Uid(http)));
+
+client.MapDelete("/saved-workouts/{id:int}", async (int id, HttpContext http, ClientTrainingService svc) =>
+    await svc.DeleteSavedWorkoutAsync(Uid(http), id) ? Results.NoContent() : Results.NotFound());
+
 client.MapPost("/sessions/{id:int}/share", async (int id, bool shared, HttpContext http, ClientTrainingService svc) =>
     await svc.SetSharedAsync(Uid(http), id, shared) ? Results.NoContent() : Results.BadRequest("Endast privata pass kan delas."));
 
